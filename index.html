@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Akasashi Fighters (v8)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="locked-auth">
+    <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
+    <div class="ambient-particles" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span>
+    </div>
+
+    <!-- KÖTELEZŐ BEJELENTKEZÉSI / REGISZTRÁCIÓS KAPU (BEJELENTKEZÉS NÉLKÜL NEM LEHET JÁTSZANI) -->
+    <div id="auth-gate" class="modal auth-backdrop">
+        <div class="modal-box auth-box animated-pop">
+            <div class="auth-crest">⚔️</div>
+            <h1 class="auth-brand-title">AKASASHI FIGHTERS</h1>
+            <p class="auth-sub">A játék csak bejelentkezéssel indítható! Regisztrálj vagy lépj be fiókoddal a mentéshez, az offline AFK ládához és az élő ranglistához.</p>
+
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tab-reg-btn" onclick="switchAuthMode('register')">Regisztráció</button>
+                <button class="auth-tab" id="tab-login-btn" onclick="switchAuthMode('login')">Bejelentkezés</button>
+            </div>
+
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+                <div class="input-group" id="group-username">
+                    <label>Játékosnév (Ez jelenik meg a profilodon és a ranglistán)</label>
+                    <input type="text" id="auth-username" placeholder="Pl.: Akasashi_Harcos" maxlength="22">
+                </div>
+                <div class="input-group">
+                    <label>E-mail cím</label>
+                    <input type="email" id="auth-email" placeholder="jatekos@pelda.hu" required>
+                </div>
+                <div class="input-group">
+                    <label>Jelszó</label>
+                    <input type="password" id="auth-password" placeholder="Legalább 4 karakter" minlength="4" required>
+                </div>
+                <p id="auth-error" class="auth-error"></p>
+                <button type="submit" class="primary-btn auth-submit-btn" id="auth-submit-text">Fiók Létrehozása és Indítás</button>
+            <div id="reg-code-notice" class="reg-code-box hidden"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FELÜL NAGYBAN ANIMÁLT JÁTÉKNÉV SÁV -->
+    <div class="game-marquee-banner">
+        <h1 class="animated-game-title">AKASASHI FIGHTERS</h1>
+    </div>
+
+    <!-- FELSŐ ÁLLAPOTSOR -->
+    <header class="top-hud">
+        <div class="hud-left">
+            <div class="avatar-box">
+                <div class="avatar-frame crown-trigger" id="hud-avatar" onclick="openModal('vip-modal')" title="Kattints a koronára a VIP 0–100 megnyitásához!">👑</div>
+                <div class="vip-tag" id="vip-badge" onclick="openModal('vip-modal')" title="VIP 0–100">VIP 0</div>
+            </div>
+            <div class="player-meta">
+                <div class="name-row">
+                    <span class="player-title" id="player-name" onclick="openRenameModal()" title="Kattints a név szerkesztéséhez">Játékos</span>
+                    <button class="edit-name-btn" onclick="openRenameModal()" title="Név átírása">✏️</button>
+                    <span class="lvl-pill" id="player-level">Lv. 1</span>
+                </div>
+                <div class="cp-row">
+                    <span class="cp-label">⚡ POWER:</span>
+                    <span class="cp-value" id="total-cp">0</span>
+                </div>
+                <div class="exp-track">
+                    <div class="exp-fill" id="exp-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-right">
+            <div class="res-pill" title="Arany">
+                <span class="spin-slow">🪙</span>
+                <span id="res-gold">25000</span>
+            </div>
+            <div class="res-pill" title="Lélekkő">
+                <span class="pulse-soft">🔮</span>
+                <span id="res-soul">0</span>
+            </div>
+            
+            <div class="res-pill anver-pill" title="Lila Anver Kristály (Normál Idézés)">
+                <span class="anver-gem"></span>
+                <span id="res-anver">30</span>
+                <button class="plus-btn" onclick="openModal('shop-modal')">+</button>
+            </div>
+            <div class="res-pill green-anvil-pill" title="Zöld Anver (Limitált Idézés)">
+                <span class="green-anvil-gem"></span>
+                <span id="res-green-anvil">5</span>
+                <button class="plus-btn green" onclick="openModal('shop-modal')">+</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- GYORS FUNKCIÓ SÁV -->
+    <div class="quick-ribbon">
+        <button class="ribbon-btn" onclick="openModal('afk-modal')"><span>⏳</span> AFK Láda</button>
+        <button class="ribbon-btn" onclick="openModal('pass-modal')"><span>🎫</span> Akasashi Pass</button>
+        <button class="ribbon-btn" onclick="openModal('redeem-modal')"><span>🎁</span> Kódbeváltó</button>
+        <button class="ribbon-btn" onclick="openModal('quest-modal')"><span>📜</span> Küldetések</button>
+        <button class="ribbon-btn" onclick="openModal('checkin-modal')"><span>📅</span> Napi Belépés</button>
+        <button class="ribbon-btn" onclick="openModal('bonds-modal')"><span>💞</span> Kötelékek</button>
+        <button class="ribbon-btn" onclick="openModal('leaderboard-modal')"><span>🏆</span> Élő Ranglista</button>
+        <button class="ribbon-btn" onclick="openModal('codex-modal')"><span>📖</span> Galéria (52)</button>
+        <button class="ribbon-btn save-btn" onclick="saveGame(true)"><span>💾</span> Mentés</button>
+        <button class="ribbon-btn" onclick="downloadAndroidApk()"><span>🤖</span> APK Letöltés</button>
+        <button class="ribbon-btn logout-btn" onclick="logoutUser()"><span>🚪</span> Kijelentkezés</button>
+        <button class="ribbon-btn logout-btn" onclick="openDeleteAccountModal()"><span>🗑️</span> Profil Törlése</button>
+        <button class="ribbon-btn save-btn hidden" id="admin-panel-btn" onclick="openAdminPanelModal()"><span>🛡️</span> Admin Panel</button>
+    </div>
+
+    <!-- FŐ JÁTÉKTÉR -->
+    <main class="main-stage">
+        <!-- 1. HARC & 100 SZINTES KAMPÁNY -->
+        <section id="tab-battle" class="view-section active">
+            <div class="battle-top-bar">
+                <div class="stage-banner">
+                    <span class="chapter-tag" id="chapter-name">1. Fejezet</span>
+                    <h2 id="stage-title">Szint 1 / 10100 | Hullám 1/3</h2>
+                </div>
+                <div class="battle-actions">
+                    <button class="control-pill" id="auto-ult-btn" onclick="toggleAutoUlt()">Auto Ultimate: BE</button>
+                    <button class="control-pill speed" id="speed-btn" onclick="toggleSpeed()">1x Sebesség</button>
+                    <button class="control-pill boss-btn" id="boss-btn" onclick="challengeStageBoss()">🔥 Szint Boss</button>
+                </div>
+            </div>
+
+            <!-- 2.5D HARCI ARÉNA -->
+            <div class="arena-layout-wrap">
+                <div class="arena-viewport" id="arena-viewport">
+                    <div class="arena-magic-circle"></div>
+                    <div class="arena-pulse-ring"></div>
+                    <div class="combat-grid">
+                        <div class="side-column allies-col" id="ally-field"></div>
+                        <div class="center-fx">
+                            <div class="vs-emblem">VS</div>
+                            <div class="speed-lock-note" id="speed-hint">3x sebesség: Lv. 30</div>
+                        </div>
+                        <div class="side-column enemies-col" id="enemy-field"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DINAMIKUS ULTIMATE KÉPESSÉG SÁV -->
+            <div class="ult-dock" id="ult-dock"></div>
+
+            <!-- HARCI NAPLÓ -->
+            <div class="battle-ticker" id="battle-log">
+                <p>Üdvözlünk az Akasashi Fighters világában! Kattints a bal felső koronára (👑) a VIP 0–100 nézethez.</p>
+            </div>
+        </section>
+
+        <!-- 2. HŐSÖK & FEJLESZTÉS -->
+        <section id="tab-heroes" class="view-section">
+            <div class="heroes-workspace">
+                <div class="roster-sidebar">
+                    <div class="filter-bar">
+                        <select id="rarity-filter" onchange="renderHeroesTab()">
+                            <option value="ALL">Minden Ritkaság</option>
+                            <option value="X">X</option>
+                            <option value="SSR">SSR</option>
+                            <option value="SS">SS</option>
+                            <option value="S">S</option>
+                            <option value="AR">AR</option>
+                            <option value="A">A</option>
+                        </select>
+                        <span id="owned-count">0 / 52</span>
+                    </div>
+                    <div class="hero-scroll-list" id="upgrade-hero-list"></div>
+                </div>
+                <div class="hero-inspector" id="hero-detail-panel"></div>
+            </div>
+        </section>
+
+        <!-- 3. CSAPATFELÁLLÁS -->
+        <section id="tab-team" class="view-section">
+            <div class="panel-header">
+                <h2>5 Fős Harci Formáció</h2>
+                <p>Kattints egy helyre a cseréhez, majd válassz hőst alulról (DPS, Healer vagy Shield/Tank).</p>
+            </div>
+            <div class="formation-stage">
+                <div class="formation-slots" id="team-slots"></div>
+            </div>
+            <div class="team-wizard-card" id="team-wizard-panel"></div>
+            <h3>Birtokolt Hősök (Ritkaság szerint rendezve)</h3>
+            <div class="roster-grid" id="team-roster"></div>
+        </section>
+
+        <!-- 4. JÁTÉKMÓDOK & 5 KÜLÖNLEGES BOSS -->
+        <section id="tab-modes" class="view-section">
+            <div class="modes-grid">
+                <div class="mode-card tower-mode">
+                    <div class="mode-badge">Végtelen Kihívás</div>
+                    <h3>🗼 Démoni Torony</h3>
+                    <p>Mássz feljebb emeletről emeletre Lélekkövekért és Anver kristályokért!</p>
+                    <div class="mode-stat">Jelenlegi emelet: <strong id="tower-floor">1. Emelet</strong></div>
+                    <button class="primary-btn" onclick="startTowerBattle()">Belépés a Toronyba</button>
+                </div>
+
+                <div class="mode-card arena-mode">
+                    <div class="mode-badge">Valódi Játékosok</div>
+                    <h3>🏆 Élő Power Ranglista</h3>
+                    <p>Kövesd minden bejelentkezett valódi játékos Power fejlődését és Online / Offline státuszát!</p>
+                    <div class="mode-stat">Saját helyezés: <strong id="arena-rank">#1</strong></div>
+                    <button class="primary-btn" onclick="openModal('leaderboard-modal')">Ranglista Megnyitása</button>
+                </div>
+            </div>
+
+            <h3 style="margin: 20px 0 12px;">🔥 5 Különleges Világboss Kihívás (Balanszolt Jutalmak)</h3>
+            <div class="bosses-grid" id="special-bosses-grid"></div>
+        </section>
+
+        <!-- 5. IDÉZÉS -->
+        <section id="tab-gacha" class="view-section">
+            <div class="gacha-switcher">
+                <button class="gacha-tab active" onclick="switchGachaBanner('hero')">💜 Normál Hős (Anver)</button>
+                <button class="gacha-tab" onclick="switchGachaBanner('equip')">⚔️ Normál Felszerelés (Anver)</button>
+                <button class="gacha-tab limited-tab" onclick="switchGachaBanner('limited_hero')">💚 Limitált SSR Hős (Zöld Anvil)</button>
+                <button class="gacha-tab sigma-tab" onclick="switchGachaBanner('sigma_bundle')">⚡ Sigma Alter + Szett (150 Pity)</button>
+            </div>
+
+            <div class="summon-stage" id="summon-stage">
+                <div class="summon-aurora"></div>
+                <div class="summon-showcase">
+                    <span class="featured-tag" id="banner-tag">NORMÁL BANNER</span>
+                    <div class="limited-timer hidden" id="limited-timer">⏳ Hátralévő idő: 6 nap 23 óra 59 perc</div>
+                    <h2 id="banner-title">Akasashi Idézés</h2>
+                    <p id="banner-desc">Idézz legendás SSR harcosokat, gyógyítókat és pajzsos védelmezőket!</p>
+                    <div class="pity-bar-wrap">
+                        <span>Garantált SSR Pity: <strong id="pity-count">0</strong> / <strong id="pity-max">80</strong></span>
+                        <div class="pity-track"><div class="pity-fill" id="pity-fill"></div></div>
+                    </div>
+                    <div class="odds-caption" id="odds-caption">
+                        Esélyek: SSR 0.35% | SS 1.65% | S 8% | AR 25% | A 65% (80. húzásnál fix SSR)
+                    </div>
+                </div>
+
+                <div class="summon-controls">
+                    <button class="summon-btn one" id="pull-1-btn" onclick="doPull(1)">
+                        <span class="btn-main">1x Idézés</span>
+                        <span class="btn-cost" id="pull-1-cost"><i class="anver-gem sm"></i> 1 Anver</span>
+                    </button>
+                    <button class="summon-btn ten" id="pull-10-btn" onclick="doPull(10)">
+                        <span class="btn-main">10x Idézés</span>
+                        <span class="btn-cost" id="pull-10-cost"><i class="anver-gem sm"></i> 10 Anver</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ALSÓ FŐMENÜ -->
+    <nav class="bottom-dock">
+        <button class="dock-btn active" onclick="switchTab('battle', this)"><span class="dock-icon">⚔️</span><span>Harc</span></button>
+        <button class="dock-btn" onclick="switchTab('heroes', this)"><span class="dock-icon">👘</span><span>Hősök</span></button>
+        <button class="dock-btn" onclick="switchTab('team', this)"><span class="dock-icon">🛡️</span><span>Csapat</span></button>
+        <button class="dock-btn" onclick="switchTab('modes', this)"><span class="dock-icon">🐉</span><span>Bossok</span></button>
+        <button class="dock-btn" onclick="switchTab('gacha', this)"><span class="dock-icon">💎</span><span>Idézés</span></button>
+    </nav>
+
+    <!-- NÉV SZERKESZTŐ MODAL -->
+    <div id="rename-modal" class="modal hidden">
+        <div class="modal-box animated-pop" style="max-width: 420px;">
+            <h2>✏️ Játékosnév Módosítása</h2>
+            <p style="font-size:12px; color:var(--text-dim); margin:8px 0;">Adj meg egy új játékosnevet, ami megjelenik a profilodon és a ranglistán:</p>
+            <input type="text" id="rename-input" class="styled-input" maxlength="22" placeholder="Új játékosnév...">
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+                <button class="primary-btn" onclick="saveNewPlayerName()">Mentés</button>
+                <button class="ghost-btn" style="margin-top:0;" onclick="closeModal('rename-modal')">Mégse</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VIP 0 - 100 MODAL (BALANSZOLT PONTokkal) -->
+    <div id="vip-modal" class="modal hidden">
+        <div class="modal-box wide animated-pop">
+            <h2>👑 VIP Rendszer (VIP 0 – VIP 100)</h2>
+            <div id="vip-status-banner" class="vip-status-box"></div>
+            <p style="font-size:12px; color:var(--text-dim); margin:8px 0 12px;">
+                A VIP pontszerzés balanszolt: <strong>VIP 10-ig</strong> F2P módon is haladhatsz (de lassabban és kiegyensúlyozottan), <strong>VIP 11–100 között</strong> pedig csak pullokból / vásárlásból jön pont, és a <strong>VIP 11–20 paid jutalmak 10-es ciklusban ismétlődnek</strong> (max. 10 db-os jutalomlimit).
+            </p>
+            <div class="vip-levels-list" id="vip-levels-list"></div>
+            <button class="ghost-btn" onclick="closeModal('vip-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- GACHA EREDMÉNY MODAL -->
+    <div id="gacha-modal" class="modal hidden">
+        <div class="modal-box wide animated-pop">
+            <h2>✨ Idézés Eredménye ✨</h2>
+            <div class="pull-grid" id="pull-results-grid"></div>
+            <button class="primary-btn" onclick="closeModal('gacha-modal')">Elfogadás</button>
+        </div>
+    </div>
+
+    <!-- PRÉMIUM BOLT -->
+    <div id="shop-modal" class="modal hidden">
+        <div class="modal-box wide animated-pop">
+            <h2>💎 Prémium Bolt – Lila Anver & Zöld Anvil</h2>
+            <p style="font-size:12px; color:var(--text-dim);">A Lila Anver csomagok közül a 100-as, 50-es és 25-ös Aranyért (Gold) is megvehető nagyon drágán. A Limitált Zöld Anvil kizárólag valódi pénzes (USD) csomagban érhető el!</p>
+
+            <h3 style="margin-top:16px; color:#d88aff;">💜 Lila Anver Kristály Csomagok</h3>
+            <div class="shop-grid" id="anver-shop-grid"></div>
+
+            <h3 style="margin-top:20px; color:#38ef7d;">💚 Limitált Zöld Anvil Csomagok (Csak USD – Goldból nem vehető)</h3>
+            <div class="shop-grid" id="green-anvil-shop-grid"></div>
+
+            <button class="ghost-btn" onclick="closeModal('shop-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- VALÓDI JÁTÉKOSOK POWER RANGLISTA MODAL -->
+    <div id="leaderboard-modal" class="modal hidden">
+        <div class="modal-box animated-pop">
+            <h2>🏆 Valódi Játékosok Power Ranglistája</h2>
+            <p style="font-size:12px; color:var(--text-dim);">Csak valódi regisztrált játékosok szerepelnek rajta a fejlődésükkel, Power pontszámukkal és Online / Offline státuszukkal. A <strong>Top 3 játékos minden nap</strong> kiegyensúlyozott napi bónuszt kap!</p>
+            <div class="quest-list" id="leaderboard-list"></div>
+            <button class="ghost-btn" onclick="closeModal('leaderboard-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- OFFLINE IS MŰKÖDŐ AFK LÁDA -->
+    <div id="afk-modal" class="modal hidden">
+        <div class="modal-box animated-pop">
+            <h2>⏳ AFK Időutazás Láda (Offline is termel!)</h2>
+            <div id="afk-rewards-display"></div>
+            <button class="primary-btn" onclick="claimAfkRewards()">Jutalmak Begyűjtése</button>
+            <button class="ghost-btn" onclick="closeModal('afk-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- KÜLDETÉSEK -->
+    <div id="quest-modal" class="modal hidden">
+        <div class="modal-box animated-pop">
+            <h2>📜 Küldetések (5 Napi + 5 Heti)</h2>
+            <div style="display:flex; gap:8px; justify-content:center; margin:10px 0;">
+                <button class="auth-tab active" id="quest-tab-daily" onclick="switchQuestSubtab('daily')">Napi Küldetések (5)</button>
+                <button class="auth-tab" id="quest-tab-weekly" onclick="switchQuestSubtab('weekly')">Heti Küldetések (5)</button>
+            </div>
+            <div class="quest-list" id="quest-list"></div>
+            <button class="ghost-btn" onclick="closeModal('quest-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- NAPI BELÉPÉS -->
+    <div id="checkin-modal" class="modal hidden">
+        <div class="modal-box animated-pop">
+            <h2>📅 7 Napos Belépési Bónusz</h2>
+            <div class="checkin-grid" id="checkin-grid"></div>
+            <p id="checkin-next-timer" style="font-size:12px; color:#b89aff; margin-top:8px; font-weight:bold;"></p>
+            <button class="ghost-btn" onclick="closeModal('checkin-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- KÖTELÉKEK + AUTO ELLENŐRZÉS & EXTRA BÓNUSZ -->
+    <div id="bonds-modal" class="modal hidden">
+        <div class="modal-box animated-pop">
+            <h2>💞 Hős Kötelékek & Extra Kötelék Bónuszok</h2>
+            <p style="font-size:12px; color:var(--text-dim); margin-bottom:10px;">
+                Ha megvan a 2 vagy 3 összetartozó karakter, extra jutalmakat és bónuszokat kapsz!
+            </p>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:10px;">
+                <button class="primary-btn" onclick="autoCheckAndClaimBonds()">🔍 Kötelékek Automatikus Ellenőrzése</button>
+            </div>
+            <div id="bond-check-result" class="bond-check-banner"></div>
+            <div class="bonds-list" id="bonds-list"></div>
+            <button class="ghost-btn" onclick="closeModal('bonds-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- GALÉRIA -->
+    <div id="codex-modal" class="modal hidden">
+        <div class="modal-box wide animated-pop">
+            <h2>📖 Hős Galéria (50 Alap + Seraphina + Sigma Alter)</h2>
+            <div class="pull-grid" id="codex-grid"></div>
+            <button class="ghost-btn" onclick="closeModal('codex-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- FELSZERELÉS VÁLASZTÓ -->
+    <div id="equip-modal" class="modal hidden">
+        <div class="modal-box animated-pop">
+            <h2>Felszerelés Kiválasztása</h2>
+            <div class="pull-grid" id="equip-select-grid"></div>
+            <button class="ghost-btn" onclick="closeModal('equip-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- AKASASHI PASS (LVL 1 - 50, FREE + PREMIUM, ZÖLD ANVER SZINTVÁSÁRLÁS) -->
+    <div id="pass-modal" class="modal hidden">
+        <div class="modal-box wide animated-pop">
+            <h2>🎫 Akasashi Pass (Lv. 1 – Lv. 50)</h2>
+            <p style="font-size:12px; color:var(--text-dim); margin:6px 0 10px;">
+                Ingyenes (<strong>Free</strong>) és <strong>Premium</strong> sáv (2x Lila Anver, Zöld Anver, Gold, Idézőkő). Lv. 10, 20, 30, 40 és 50-nél SSR / Limitált karakterekre szóló skinek nyílnak meg! Szinteket <strong>Zöld Anverrel</strong> is vehetsz!
+            </p>
+            <div id="pass-header-controls" style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; background:var(--bg-card); padding:10px 14px; border-radius:10px; border:1px solid #5c3c99; margin-bottom:12px;"></div>
+            <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+                <button class="primary-btn" onclick="claimAllAvailablePassRewards()">⚡ Minden Elérhető Claimelése</button>
+            </div>
+            <div class="vip-levels-list" id="pass-levels-list"></div>
+            <button class="ghost-btn" onclick="closeModal('pass-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <!-- KÓDBEVÁLTÓ MODAL (REGISZTRÁCIÓS RANDOM SS KÓD + EGYÉB KÓDOK) -->
+    <div id="redeem-modal" class="modal hidden">
+        <div class="modal-box animated-pop" style="max-width:460px;">
+            <h2>🎁 Kódbeváltó Központ</h2>
+            <p style="font-size:12px; color:var(--text-dim); margin:6px 0 12px;">
+                Írd be a regisztrációkor kapott egyedi kódodat (vagy bármelyik érvényes ajándékkódot) egy <strong>véletlenszerű SS karakterért</strong>!
+            </p>
+            <input type="text" id="redeem-code-input" class="styled-input" placeholder="Pl.: AKASASHI-SS-XXXX" maxlength="32">
+            <p id="redeem-feedback" style="font-size:12px; margin-top:8px; font-weight:bold; min-height:18px;"></p>
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:10px;">
+                <button class="primary-btn" onclick="redeemPromoCode()">Kód Beváltása</button>
+                <button class="ghost-btn" style="margin-top:0;" onclick="closeModal('redeem-modal')">Bezárás</button>
+            </div>
+        </div>
+    </div>
+
+    
+    <!-- SAJÁT PROFIL TÖRLÉSE MODAL -->
+    <div id="delete-account-modal" class="modal hidden">
+        <div class="modal-box animated-pop" style="max-width: 440px;">
+            <h2>🗑️ Saját Profil Végleges Törlése</h2>
+            <p style="font-size:12px; color:var(--text-dim); margin:8px 0;">
+                Figyelem! Ez a művelet véglegesen törli a fiókodat, a mentett haladásodat, a hőseidet, a valutáidat és kivesz az élő ranglistáról.
+            </p>
+            <p style="font-size:12px; color:#ffd166; margin:8px 0;">
+                A megerősítéshez írd be pontosan: <strong>TÖRLÉS</strong>
+            </p>
+            <input type="text" id="delete-account-confirm-input" class="styled-input" maxlength="20" placeholder="Írd be: TÖRLÉS">
+            <p id="delete-account-error" class="auth-error"></p>
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+                <button class="primary-btn" style="background:linear-gradient(135deg,#c0392b,#e74c3c);" onclick="confirmDeleteOwnAccount()">Végleges Törlés</button>
+                <button class="ghost-btn" style="margin-top:0;" onclick="closeModal('delete-account-modal')">Mégse</button>
+            </div>
+        </div>
+    </div>
+
+    
+    <!-- ADMIN PANEL MODAL (CSAK JENMARCI07@GMAIL.COM) -->
+    <div id="admin-panel-modal" class="modal hidden">
+        <div class="modal-box wide animated-pop" style="max-width: 640px;">
+            <h2>🛡️ Adminisztrátori Vezérlőpult (jenmarci07@gmail.com)</h2>
+            <p style="font-size:12px; color:var(--text-dim); margin:6px 0 12px;">
+                Adj magadnak vagy bármely regisztrált játékosnak (élőben / online is) Anvert, Zöld Anvert, Goldot, Lélekkövet vagy karaktereket!
+            </p>
+
+            <div class="input-group">
+                <label>Célpont játékos (saját fiók vagy bármely regisztrált játékos)</label>
+                <select id="admin-target-email" class="styled-input"></select>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:10px;">
+                <div class="input-group">
+                    <label>💜 Lila Anver hozzáadás</label>
+                    <input type="number" id="admin-add-anver" class="styled-input" value="100" min="1">
+                    <button class="primary-btn" style="width:100%; margin-top:6px;" onclick="adminGrantCurrency('anver')">Anver Küldése</button>
+                </div>
+                <div class="input-group">
+                    <label>💚 Zöld Anver hozzáadás</label>
+                    <input type="number" id="admin-add-green" class="styled-input" value="50" min="1">
+                    <button class="primary-btn" style="width:100%; margin-top:6px;" onclick="adminGrantCurrency('greenAnvil')">Zöld Anver Küldése</button>
+                </div>
+                <div class="input-group">
+                    <label>🪙 Gold (Arany) hozzáadás</label>
+                    <input type="number" id="admin-add-gold" class="styled-input" value="100000" min="1">
+                    <button class="primary-btn" style="width:100%; margin-top:6px;" onclick="adminGrantCurrency('gold')">Gold Küldése</button>
+                </div>
+                <div class="input-group">
+                    <label>🔮 Lélekkő hozzáadás</label>
+                    <input type="number" id="admin-add-soul" class="styled-input" value="5000" min="1">
+                    <button class="primary-btn" style="width:100%; margin-top:6px;" onclick="adminGrantCurrency('soulStones')">Lélekkő Küldése</button>
+                </div>
+            </div>
+
+            <div class="input-group" style="margin-top:14px;">
+                <label>👘 Karakter (Hős) küldése a kiválasztott játékosnak</label>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <select id="admin-hero-select" class="styled-input" style="flex:1; min-width:220px;"></select>
+                    <input type="number" id="admin-hero-count" class="styled-input" value="1" min="1" max="20" style="width:85px;">
+                    <button class="primary-btn" onclick="adminGrantHero()">Karakter Adása</button>
+                </div>
+            </div>
+
+            <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.12);">
+                <label style="display:block; font-size:12px; font-weight:700; color:#ff6b6b; margin-bottom:8px;">⚠️ Haladás és Valuták Nullázása a célpont játékosnál</label>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:8px;">
+                    <button class="ghost-btn" style="margin-top:0; border-color:#ff6b6b; color:#ff9e9e;" onclick="adminResetStageProgress()">
+                        🔄 Fő Szint / Haladás Nullázása (1. Szint)
+                    </button>
+                    <button class="ghost-btn" style="margin-top:0; border-color:#ffd166; color:#ffe599;" onclick="adminResetCurrencies(['gold', 'soulStones'], 'Gold és Lélekkő')">
+                        🪙🔮 Gold + Lélekkő Nullázása
+                    </button>
+                    <button class="ghost-btn" style="margin-top:0; border-color:#c77dff; color:#e0b3ff;" onclick="adminResetCurrencies(['anver', 'greenAnvil', 'summonStones'], 'Anver & Idézőkő')">
+                        💜💚 Anver / Idézőkő Nullázása
+                    </button>
+                    <button class="primary-btn" style="background:linear-gradient(135deg,#c0392b,#e74c3c);" onclick="adminResetCurrencies(['gold', 'soulStones', 'anver', 'greenAnvil', 'summonStones'], 'ÖSSZES currency')">
+                        🧹 ÖSSZES Currency Nullázása
+                    </button>
+                </div>
+            </div>
+
+            <p id="admin-panel-feedback" style="font-size:12px; color:#38ef7d; font-weight:700; margin-top:10px; min-height:18px;"></p>
+
+            <button class="ghost-btn" onclick="closeModal('admin-panel-modal')">Bezárás</button>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
