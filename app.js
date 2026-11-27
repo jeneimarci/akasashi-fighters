@@ -210,6 +210,7 @@ function handleAuthSubmit(e) {
             `;
         }
         loginSuccess(email);
+        pushPlayerProfileToSupabase(true);
         document.getElementById("redeem-code-input").value = randomCode;
     } else {
         const acc = db[email];
@@ -254,6 +255,8 @@ function loginSuccess(email) {
     document.body.classList.remove("locked-auth");
     document.getElementById("auth-gate").classList.add("hidden");
     startSessionSystems();
+    pushPlayerProfileToSupabase(true);
+    pullPlayersFromSupabase();
 }
 
 function logoutUser() {
@@ -1041,14 +1044,19 @@ function renderPassModal() {
     }).join("");
 }
 
-function openModal(id) {
+async function openModal(id) {
+    if (id === "leaderboard-modal") {
+        await pullPlayersFromSupabase();
+        renderLeaderboardModal();
+        document.getElementById(id).classList.remove("hidden");
+        return;
+    }
     if (id === "vip-modal") renderVipModal();
     if (id === "afk-modal") renderAfkModal();
     if (id === "quest-modal") renderQuestModal();
     if (id === "checkin-modal") renderCheckinModal();
     if (id === "bonds-modal") renderBondsModal();
     if (id === "codex-modal") renderCodexModal();
-    if (id === "leaderboard-modal") renderLeaderboardModal();
     if (id === "pass-modal") renderPassModal();
     document.getElementById(id).classList.remove("hidden");
 }
@@ -2507,7 +2515,6 @@ function buyGreenAnvilUSD(amount, vip) {
 // VALÓDI JÁTÉKOSOK POWER RANGLISTA (MINDEN BELÉPŐ + FEJLŐDÉSE + ONLINE/OFFLINE)
 // ==========================================================
 function computeRealPlayersLeaderboard() {
-    saveGame(false);
     const db = getAccountsDB();
     const realPlayers = Object.values(db).map(acc => {
         const isMe = acc.email === currentUserEmail;
@@ -2910,10 +2917,11 @@ function downloadAndroidApk() {
     logBattle("🤖 Akasashi-Fighters.apk letöltése elindult!");
 }
 
-function openAdminPanelModal() {
+async function openAdminPanelModal() {
     if (!isAdminAccount(currentUserEmail)) {
         return alert("Ehhez a felülethez csak a jenmarci07@gmail.com adminisztrátor fér hozzá!");
     }
+    await pullPlayersFromSupabase();
     const db = getAccountsDB();
     const targetSelect = document.getElementById("admin-target-email");
     const heroSelect = document.getElementById("admin-hero-select");
