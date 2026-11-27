@@ -3244,7 +3244,7 @@ document.addEventListener("click", (e) => {
 // SUPABASE ÉLŐ MULTIPLAYER / ONLINE STÁTUSZ & AZONNALI KÜLDÉS
 // ==========================================================
 const SUPABASE_URL = "https://kysjfdogyrgjcadvvico.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_opo_TJyAMVw6B-rMd1PnXQ__ezA-HeR";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5c2pmZG9neXJnamNhZHZ2aWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNDcsImV4cCI6MjExMTM3NjI0N30.YTWV-xGDx3rhBxCR2TM3AW75mFS5FyDpxTjJn5H1a2A";
 const SUPABASE_TABLE = "player_profiles";
 
 let supabaseRemotePlayers = {};
@@ -3259,12 +3259,16 @@ function hasRealSupabaseKey() {
 }
 
 function getSupabaseHeaders() {
-    return {
+    const isJwt = typeof SUPABASE_ANON_KEY === "string" && SUPABASE_ANON_KEY.startsWith("eyJ");
+    const headers = {
         "apikey": SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
         "Content-Type": "application/json",
         "Prefer": "return=representation,resolution=merge-duplicates"
     };
+    if (isJwt) {
+        headers["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
+    }
+    return headers;
 }
 
 async function pushPlayerProfileToSupabase(forceOnline = true) {
@@ -3287,13 +3291,17 @@ async function pushPlayerProfileToSupabase(forceOnline = true) {
             }
         };
 
-        await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=email`, {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=email`, {
             method: "POST",
             headers: getSupabaseHeaders(),
             body: JSON.stringify(row)
         });
+        if (!res.ok) {
+            const errTxt = await res.text();
+            console.error("Supabase push hiba:", res.status, errTxt);
+        }
     } catch (e) {
-        // Offline vagy nem elérhető hálózat esetén csendben marad a helyi mentés
+        console.error("Supabase push kivétel:", e);
     } finally {
         supabaseSyncInFlight = false;
     }
@@ -3302,14 +3310,20 @@ async function pushPlayerProfileToSupabase(forceOnline = true) {
 async function pullPlayersFromSupabase() {
     if (!hasRealSupabaseKey()) return;
     try {
+        const isJwt = typeof SUPABASE_ANON_KEY === "string" && SUPABASE_ANON_KEY.startsWith("eyJ");
+        const headers = { "apikey": SUPABASE_ANON_KEY };
+        if (isJwt) {
+            headers["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
+        }
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=email,username,is_online,last_active,updated_at,payload`, {
             method: "GET",
-            headers: {
-                "apikey": SUPABASE_ANON_KEY,
-                "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
-            }
+            headers
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+            const errTxt = await res.text();
+            console.error("Supabase pull hiba:", res.status, errTxt);
+            return;
+        }
         const rows = await res.json();
         if (!Array.isArray(rows)) return;
 
@@ -3356,10 +3370,12 @@ async function pullPlayersFromSupabase() {
         supabaseRemotePlayers = remoteMap;
         saveAccountsDB(db);
 
-        if (ownStateUpdatedFromRemote || document.getElementById("leaderboard-modal") && !document.getElementById("leaderboard-modal").classList.contains("hidden")) {
-            refreshLiveUIOnly();
+        if (ownStateUpdatedFromRemote || (document.getElementById("leaderboard-modal") && !document.getElementById("leaderboard-modal").classList.contains("hidden"))) {
+            renderLeaderboardModal();
         }
-    } catch (e) {}
+    } catch (e) {
+        console.error("Supabase pull kivétel:", e);
+    }
 }
 
 function markRemoteSyncTimestampOnTarget(st) {
