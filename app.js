@@ -86,6 +86,14 @@ function compareByRarityDesc(a, b) {
 // ==========================================================
 const ADMIN_EMAIL = "jenmarci07@gmail.com";
 
+const PAYPAL_MERCHANT_EMAIL = "marcijenci@gmail.com";
+const PAYPAL_ME_URL = "https://paypal.me/jeneimarcell666";
+
+function getPayPalCheckoutInfo() {
+    return `${PAYPAL_ME_URL} (${PAYPAL_MERCHANT_EMAIL})`;
+}
+
+
 function normalizeEmail(rawEmail) {
     return (rawEmail || "").trim().toLowerCase();
 }
@@ -392,33 +400,55 @@ function saveGame(showMsg = false) {
 }
 
 function initApp() {
-    const savedEmail = localStorage.getItem(ACTIVE_USER_KEY);
-    const db = getAccountsDB();
-    if (savedEmail && db[savedEmail]) {
-        db[savedEmail].online = true;
-        db[savedEmail].lastActive = Date.now();
-        saveAccountsDB(db);
-        loginSuccess(savedEmail);
-    } else {
-        document.body.classList.add("locked-auth");
-        document.getElementById("auth-gate").classList.remove("hidden");
+    try {
+        const savedEmail = localStorage.getItem(ACTIVE_USER_KEY);
+        const db = getAccountsDB();
+        if (savedEmail && db[savedEmail]) {
+            db[savedEmail].online = true;
+            db[savedEmail].lastActive = Date.now();
+            saveAccountsDB(db);
+            loginSuccess(savedEmail);
+            return;
+        }
+    } catch (e) {
+        console.error("initApp error:", e);
     }
+    document.body.classList.add("locked-auth");
+    const authGate = document.getElementById("auth-gate");
+    if (authGate) authGate.classList.remove("hidden");
 }
 
+let limitedTimerInterval = null;
+let autoSaveInterval = null;
+
 function startSessionSystems() {
-    const sorted = [...state.ownedHeroes].sort(compareByRarityDesc);
-    if (!state.selectedUpgradeHeroUid && sorted[0]) {
-        state.selectedUpgradeHeroUid = sorted[0].uid;
+    try {
+        const sorted = [...(state.ownedHeroes || [])].sort(compareByRarityDesc);
+        if (!state.selectedUpgradeHeroUid && sorted[0]) {
+            state.selectedUpgradeHeroUid = sorted[0].uid;
+        }
+    } catch (e) {}
+
+    for (const [fnName, fn] of [
+        ["renderShops", renderShops],
+        ["renderSpecialBosses", renderSpecialBosses],
+        ["spawnEnemies", spawnEnemies],
+        ["updateHUD", updateHUD],
+        ["renderBattleArena", renderBattleArena],
+        ["startBattleLoop", startBattleLoop]
+    ]) {
+        try { fn(); } catch (e) { console.error(fnName + " error:", e); }
     }
 
-    renderShops();
-    renderSpecialBosses();
-    spawnEnemies();
-    updateHUD();
-    renderBattleArena();
-    startBattleLoop();
-    setInterval(updateLimitedTimer, 1000);
-    setInterval(() => saveGame(false), 10000);
+    if (limitedTimerInterval) clearInterval(limitedTimerInterval);
+    limitedTimerInterval = setInterval(() => {
+        try { updateLimitedTimer(); } catch (e) {}
+    }, 1000);
+
+    if (autoSaveInterval) clearInterval(autoSaveInterval);
+    autoSaveInterval = setInterval(() => {
+        try { saveGame(false); } catch (e) {}
+    }, 10000);
 }
 
 // ==========================================================
@@ -457,11 +487,28 @@ function claimVipReward(lvl) {
     const vipObj = VIP_LEVELS.find(v => v.level === lvl);
     if (!vipObj) return;
     if (getCurrentVipLevel() < lvl) return alert("Még nem érted el ezt a VIP szintet!");
-    if (state.claimedVipLevels.includes(lvl)) return;
+    const res = applySingleVipRewardInternal(lvl);
+    if (!res) return;
+
+    logBattle(`👑 VIP ${lvl} jutalom átvéve! +${res.purple} Lila Anver, +${res.green} Zöld Anver${res.equips.length ? ", Felszerelés: " + res.equips.join(", ") : ""}`);
+    updateHUD();
+    saveGame(false);
+    renderVipModal();
+}
+
+function applySingleVipRewardInternal(lvl) {
+    const vipObj = VIP_LEVELS.find(v => v.level === lvl);
+    if (!vipObj) return null;
+    if (getCurrentVipLevel() < lvl) return null;
+    state.claimedVipLevels = Array.isArray(state.claimedVipLevels) ? state.claimedVipLevels : [];
+    state.inventoryEquip = Array.isArray(state.inventoryEquip) ? state.inventoryEquip : [];
+    if (state.claimedVipLevels.includes(lvl)) return null;
 
     state.claimedVipLevels.push(lvl);
-    state.anver += Math.min(10, vipObj.purple);
-    state.greenAnvil += Math.min(10, vipObj.green);
+    const purpleGain = Math.min(10, vipObj.purple || 0);
+    const greenGain = Math.min(10, vipObj.green || 0);
+    state.anver += purpleGain;
+    state.greenAnvil += greenGain;
 
     const addedEquips = [];
     if (vipObj.equipRarity === "SSR_FULL") {
@@ -478,7 +525,7 @@ function claimVipReward(lvl) {
             addedEquips.push(eq.name);
         });
     } else if (vipObj.equipRarity === "SSR_PART") {
-        const count = Math.min(10, vipObj.equipCount);
+        const count = Math.min(10, vipObj.equipCount || 0);
         for (let i = 0; i < count; i++) {
             const slotObj = EQUIP_SLOTS[i % EQUIP_SLOTS.length];
             const eq = {
@@ -492,7 +539,7 @@ function claimVipReward(lvl) {
             state.inventoryEquip.push(eq);
             addedEquips.push(eq.name);
         }
-    } else if (vipObj.equipRarity && vipObj.equipCount > 0) {
+    } else if (vipObj.equipRarity && (vipObj.equipCount || 0) > 0) {
         const rIdx = ["A", "AR", "S", "SS", "SSR"].indexOf(vipObj.equipRarity);
         const count = Math.min(10, vipObj.equipCount);
         for (let i = 0; i < count; i++) {
@@ -510,10 +557,37 @@ function claimVipReward(lvl) {
         }
     }
 
-    logBattle(`👑 VIP ${lvl} jutalom átvéve! +${vipObj.purple} Lila Anver, +${vipObj.green} Zöld Anver${addedEquips.length ? ", Felszerelés: " + addedEquips.join(", ") : ""}`);
+    return { level: lvl, purple: purpleGain, green: greenGain, equips: addedEquips };
+}
+
+function claimAllAvailableVipRewards() {
+    const curLvl = getCurrentVipLevel();
+    let claimedLevelsCount = 0;
+    let totalPurple = 0;
+    let totalGreen = 0;
+    const allEquips = [];
+
+    for (let lvl = 1; lvl <= curLvl; lvl++) {
+        const res = applySingleVipRewardInternal(lvl);
+        if (res) {
+            claimedLevelsCount++;
+            totalPurple += res.purple;
+            totalGreen += res.green;
+            allEquips.push(...res.equips);
+        }
+    }
+
+    if (claimedLevelsCount === 0) {
+        alert(`Nincs több beclaimelhető VIP jutalom az aktuális VIP ${curLvl} szintig!`);
+        return;
+    }
+
     updateHUD();
     saveGame(false);
     renderVipModal();
+
+    const eqNote = allEquips.length ? ` | Felszerelések (${allEquips.length} db): ${allEquips.slice(0, 6).join(", ")}${allEquips.length > 6 ? "..." : ""}` : "";
+    logBattle(`👑 Összes elérhető VIP jutalom átvéve (${claimedLevelsCount} szint, VIP ${curLvl}-ig): +${totalPurple} Lila Anver, +${totalGreen} Zöld Anver${eqNote}!`);
 }
 
 function renderVipModal() {
@@ -535,7 +609,12 @@ function renderVipModal() {
         Következő szint (<strong>VIP ${nextVip.level}</strong>)${modeNote}: még <strong>${need.toLocaleString("hu-HU")} VIP pont</strong> kell!`;
     }
 
-    document.getElementById("vip-status-banner").innerHTML = `<p style="font-size:13px; line-height:1.5;">${progressText}</p>`;
+    document.getElementById("vip-status-banner").innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <p style="font-size:13px; line-height:1.5; flex:1; min-width:240px;">${progressText}</p>
+            <button class="primary-btn" onclick="claimAllAvailableVipRewards()">👑 Minden Elérhető VIP Jutalom</button>
+        </div>
+    `;
 
     document.getElementById("vip-levels-list").innerHTML = VIP_LEVELS.map(v => {
         if (v.level === 0) return "";
@@ -836,6 +915,82 @@ function claimPassReward(lvl, track) {
     updateHUD();
     saveGame(false);
     renderPassModal();
+}
+
+function claimAllAvailablePassRewards() {
+    advanceAkasashiPassXp(0);
+    const currentLvl = Math.min(50, Math.max(1, Number(state.passLevel || 1)));
+    state.claimedPassFree = Array.isArray(state.claimedPassFree) ? state.claimedPassFree : [];
+    state.claimedPassPrem = Array.isArray(state.claimedPassPrem) ? state.claimedPassPrem : [];
+    state.unlockedSkins = Array.isArray(state.unlockedSkins) ? state.unlockedSkins : [];
+    state.equippedSkins = (state.equippedSkins && typeof state.equippedSkins === "object") ? state.equippedSkins : {};
+
+    let claimedCount = 0;
+    let totalGold = 0;
+    let totalSoul = 0;
+    let totalPurple = 0;
+    let totalGreen = 0;
+    const newlyUnlockedSkins = [];
+
+    for (let lvl = 1; lvl <= currentLvl; lvl++) {
+        const row = AKASASHI_PASS_LEVELS.find(r => r.level === lvl);
+        if (!row) continue;
+
+        if (!state.claimedPassFree.includes(lvl)) {
+            state.claimedPassFree.push(lvl);
+            totalGold += row.free.gold || 0;
+            totalSoul += Math.round((row.free.summon || 0) * 0.4);
+            totalPurple += row.free.purple || 0;
+            if (row.free.skinId) {
+                if (!state.unlockedSkins.includes(row.free.skinId)) {
+                    state.unlockedSkins.push(row.free.skinId);
+                }
+                const sk = CHARACTER_SKINS[row.free.skinId];
+                if (sk) {
+                    state.equippedSkins[sk.heroId] = sk.id;
+                    newlyUnlockedSkins.push(sk.name);
+                }
+            }
+            claimedCount++;
+        }
+
+        if (state.passPremium && !state.claimedPassPrem.includes(lvl)) {
+            state.claimedPassPrem.push(lvl);
+            totalGold += row.premium.gold || 0;
+            totalSoul += Math.round((row.premium.summon || 0) * 0.4);
+            totalPurple += row.premium.purple || 0;
+            totalGreen += row.premium.green || 0;
+            if (row.premium.skinId) {
+                if (!state.unlockedSkins.includes(row.premium.skinId)) {
+                    state.unlockedSkins.push(row.premium.skinId);
+                }
+                const sk = CHARACTER_SKINS[row.premium.skinId];
+                if (sk) {
+                    state.equippedSkins[sk.heroId] = sk.id;
+                    newlyUnlockedSkins.push(sk.name);
+                }
+            }
+            claimedCount++;
+        }
+    }
+
+    if (claimedCount === 0) {
+        alert(`Nincs több beclaimelhető Battle Pass jutalom az aktuális Lv. ${currentLvl} szintig!`);
+        return;
+    }
+
+    state.gold += totalGold;
+    state.soulStones += totalSoul;
+    state.anver += totalPurple;
+    state.greenAnvil += totalGreen;
+
+    updateHUD();
+    saveGame(false);
+    renderPassModal();
+
+    const modeLabel = state.passPremium ? "FREE + PREMIUM" : "FREE";
+    const skinNote = newlyUnlockedSkins.length ? ` | Skinek: ${newlyUnlockedSkins.join(", ")}` : "";
+    logBattle(`🎫 Battle Pass (${modeLabel}, Lv. 1–${currentLvl}) begyűjtve: +${totalGold.toLocaleString("hu-HU")}🪙, +${totalSoul}🔮 Lélekkő, +${totalPurple} Lila Anver${totalGreen ? `, +${totalGreen} Zöld Anver` : ""}${skinNote}!`);
 }
 
 function renderPassModal() {
@@ -2155,12 +2310,169 @@ function renderShops() {
     `).join("");
 }
 
+
+// ==========================================================
+// PAYPAL & ADMIN FIZETÉSI VÉDELEM (v10 KINÉZET ÉS HTML MEGTARTÁSÁVAL)
+// ==========================================================
+const PAYPAL_PAYMENT_RECEIPTS_KEY = "akasashi_fighters_paypal_receipts_v1";
+const PAYPAL_PENDING_ORDERS_KEY = "akasashi_fighters_paypal_pending_v1";
+
+function getPayPalReceiptsDB() {
+    try {
+        return JSON.parse(localStorage.getItem(PAYPAL_PAYMENT_RECEIPTS_KEY) || "{}");
+    } catch (e) {
+        return {};
+    }
+}
+
+function savePayPalReceiptsDB(db) {
+    localStorage.setItem(PAYPAL_PAYMENT_RECEIPTS_KEY, JSON.stringify(db));
+}
+
+function getPayPalPendingDB() {
+    try {
+        return JSON.parse(localStorage.getItem(PAYPAL_PENDING_ORDERS_KEY) || "{}");
+    } catch (e) {
+        return {};
+    }
+}
+
+function savePayPalPendingDB(db) {
+    localStorage.setItem(PAYPAL_PENDING_ORDERS_KEY, JSON.stringify(db));
+}
+
+function generateOrderRefCode(kind, amount) {
+    const cleanUser = (currentUserEmail || "guest").replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase();
+    const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+    return `AK-${kind}-${amount}-${cleanUser}-${rand}`;
+}
+
+function hasValidPayPalPaymentProof(orderRef, payerNote) {
+    const ref = (orderRef || "").trim().toUpperCase();
+    const note = (payerNote || "").trim();
+    const receipts = getPayPalReceiptsDB();
+    if (!ref || ref.length < 10) {
+        return { ok: false, reason: "Érvénytelen vagy hiányzó PayPal tranzakció / megrendelés azonosító!" };
+    }
+    if (receipts[ref]) {
+        return { ok: false, reason: "Ezt a PayPal azonosítót már felhasználták egy korábbi jóváírásnál!" };
+    }
+    if (!note || note.length < 4) {
+        return { ok: false, reason: "Add meg a küldéshez használt PayPal nevet vagy e-mail címet az ellenőrzéshez!" };
+    }
+    return { ok: true, ref, note };
+}
+
+function consumePayPalPaymentProof(ref, payloadMeta) {
+    const receipts = getPayPalReceiptsDB();
+    receipts[ref] = {
+        usedAt: new Date().toISOString(),
+        email: normalizeEmail(currentUserEmail || ""),
+        ...payloadMeta
+    };
+    savePayPalReceiptsDB(receipts);
+}
+
+function openPayPalCheckoutForPack(packType, amount, vip, priceLabel) {
+    if (!currentUserEmail) {
+        alert("Vásárláshoz előbb jelentkezz be!");
+        return null;
+    }
+    const orderRef = generateOrderRefCode(packType, amount);
+    const pending = getPayPalPendingDB();
+    pending[orderRef] = {
+        orderRef,
+        packType,
+        amount,
+        vip,
+        priceLabel,
+        email: normalizeEmail(currentUserEmail),
+        createdAt: Date.now()
+    };
+    savePayPalPendingDB(pending);
+
+    try {
+        window.open(PAYPAL_ME_URL, "_blank", "noopener,noreferrer");
+    } catch (e) {}
+
+    return orderRef;
+}
+
+function isStrictOwnerAdminSession() {
+    const active = (typeof currentUserEmail !== "undefined" && currentUserEmail)
+        ? currentUserEmail
+        : (typeof localStorage !== "undefined" ? localStorage.getItem(ACTIVE_USER_KEY) : "");
+    return normalizeEmail(active) === ADMIN_EMAIL;
+}
+
+function authorizePaidOrAdminCurrencyGrant(opts) {
+    if (isStrictOwnerAdminSession()) {
+        return { allowed: true, mode: "admin" };
+    }
+
+    const orderRef = openPayPalCheckoutForPack(
+        opts.packType || "PACK",
+        opts.amount || 0,
+        opts.vip || 0,
+        opts.priceLabel || ""
+    );
+
+    const instructions =
+        `Fizetés szükséges a PayPal fiókra!\n` +
+        `Cél PayPal.Me: ${PAYPAL_ME_URL}\n` +
+        `Fogadó PayPal e-mail: ${PAYPAL_MERCHANT_EMAIL}\n` +
+        `Csomag: ${opts.label} (${opts.priceLabel})\n` +
+        `Referencia kódod: ${orderRef || "N/A"}\n\n` +
+        `1. Küldd el az összeget a PayPal linkre.\n` +
+        `2. Másold be ide a PayPal tranzakció / utalási azonosítót (min. 10 karakter):`;
+
+    const enteredRef = window.prompt(instructions, orderRef || "");
+    if (enteredRef === null) {
+        alert("A vásárlás meg lett szakítva — PayPal fizetés nélkül nem írunk jóvá valutát.");
+        return { allowed: false, mode: "cancelled" };
+    }
+
+    const payerNote = window.prompt(
+        "Add meg annak a PayPal fióknak a nevét vagy e-mail címét, amelyről a pénzt küldted:",
+        ""
+    );
+    if (payerNote === null) {
+        alert("A vásárlás meg lett szakítva — küldő PayPal azonosítás nélkül nem írunk jóvá valutát.");
+        return { allowed: false, mode: "cancelled" };
+    }
+
+    const check = hasValidPayPalPaymentProof(enteredRef, payerNote);
+    if (!check.ok) {
+        alert("⛔ Jóváírás megtagadva: " + check.reason);
+        return { allowed: false, mode: "rejected" };
+    }
+
+    consumePayPalPaymentProof(check.ref, {
+        payerNote: check.note,
+        packType: opts.packType,
+        amount: opts.amount,
+        priceLabel: opts.priceLabel
+    });
+
+    return { allowed: true, mode: "paypal_verified", ref: check.ref, payerNote: check.note };
+}
+
 function buyAnverUSD(amount, vip) {
+    const auth = authorizePaidOrAdminCurrencyGrant({
+        packType: "ANVER",
+        amount,
+        vip,
+        label: `${amount} Lila Anver`,
+        priceLabel: "PayPal fizetés"
+    });
+    if (!auth.allowed) return false;
+
     state.anver += amount;
     addVipPoints(vip, true);
     updateHUD();
     saveGame(false);
-    logBattle(`💜 Sikeres beszerzés: +${amount} Lila Anver (+${vip} VIP pont)!`);
+    logBattle(`💜 Sikeres beszerzés (${auth.mode === "admin" ? "Admin" : "PayPal ref: " + auth.ref}): +${amount} Lila Anver (+${vip} VIP pont) • PayPal: ${PAYPAL_ME_URL} (${PAYPAL_MERCHANT_EMAIL})!`);
+    return true;
 }
 
 function buyAnverGold(amount, goldCost) {
@@ -2174,11 +2486,21 @@ function buyAnverGold(amount, goldCost) {
 }
 
 function buyGreenAnvilUSD(amount, vip) {
+    const auth = authorizePaidOrAdminCurrencyGrant({
+        packType: "GREEN",
+        amount,
+        vip,
+        label: `${amount} Zöld Anver`,
+        priceLabel: "PayPal fizetés"
+    });
+    if (!auth.allowed) return false;
+
     state.greenAnvil += amount;
     addVipPoints(vip, true);
     updateHUD();
     saveGame(false);
-    logBattle(`💚 Sikeres beszerzés: +${amount} Limitált Zöld Anver (+${vip} VIP pont)!`);
+    logBattle(`💚 Sikeres beszerzés (${auth.mode === "admin" ? "Admin" : "PayPal ref: " + auth.ref}): +${amount} Limitált Zöld Anver (+${vip} VIP pont) • PayPal: ${PAYPAL_ME_URL} (${PAYPAL_MERCHANT_EMAIL})!`);
+    return true;
 }
 
 // ==========================================================
@@ -2217,43 +2539,61 @@ function getVipLevelForState(st) {
     return cur;
 }
 
+const DAILY_TOP3_REWARDS = [
+    { gold: 13500, summon: 1950, anver: 13, green: 3 },
+    { gold: 7200, summon: 1350, anver: 7, green: 2 },
+    { gold: 4400, summon: 950, anver: 4, green: 1 }
+];
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+function getTop3CooldownRemainingMs() {
+    const lastTs = Number(state.lastTop3ClaimTimestamp || 0);
+    if (!lastTs) return 0;
+    return Math.max(0, lastTs + TWENTY_FOUR_HOURS_MS - Date.now());
+}
+
+function formatCooldownDuration(ms) {
+    const totalSec = Math.max(1, Math.ceil(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    return `${hrs} óra ${mins} perc ${secs} mp`;
+}
+
 function claimDailyTop3Reward(rankIdx) {
-    const topRewards = [
-        { gold: 10000, summon: 1500, anver: 10 },
-        { gold: 5000, summon: 1000, anver: 5 },
-        { gold: 3000, summon: 700, anver: 3 }
-    ];
-    const rew = topRewards[rankIdx];
+    const rew = DAILY_TOP3_REWARDS[rankIdx];
     if (!rew || rankIdx > 2) return;
-    const todayKey = new Date().toISOString().slice(0, 10);
-    if (state.lastTop3ClaimDate === todayKey) {
-        return alert("A mai Top 3 napi jutalmat már átvetted! Holnap újra elérhető.");
+
+    const remMs = getTop3CooldownRemainingMs();
+    if (remMs > 0) {
+        alert(`⏳ A napi Top ${rankIdx + 1} jutalmat 24 óránként lehet beclaimelni! Hátralévő idő: ${formatCooldownDuration(remMs)}.`);
+        return;
     }
-    state.lastTop3ClaimDate = todayKey;
+
+    state.lastTop3ClaimTimestamp = Date.now();
+    state.lastTop3ClaimDate = new Date().toISOString().slice(0, 10);
     state.gold += rew.gold;
     state.soulStones += Math.round(rew.summon * 0.4);
     state.anver += rew.anver;
+    state.greenAnvil += (rew.green || 0);
     updateHUD();
     saveGame(false);
     renderLeaderboardModal();
-    logBattle(`🏆 Napi Top ${rankIdx + 1} jutalom átvéve: +${rew.gold} Arany, +${rew.soul} Lélekkő${rew.anver ? `, +${rew.anver} Anver` : ""}!`);
+    logBattle(`🏆 Napi Top ${rankIdx + 1} jutalom átvéve (24h cooldown): +${rew.gold.toLocaleString("hu-HU")} Arany, +${Math.round(rew.summon * 0.4)} Lélekkő, +${rew.anver} Lila Anver${rew.green ? `, +${rew.green} Zöld Anver` : ""}!`);
 }
 
 function renderLeaderboardModal() {
     const ranked = computeRealPlayersLeaderboard();
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const alreadyClaimedToday = state.lastTop3ClaimDate === todayKey;
-    const topRewards = [
-        { gold: 10000, summon: 1500, anver: 10 },
-        { gold: 5000, summon: 1000, anver: 5 },
-        { gold: 3000, summon: 700, anver: 3 }
-    ];
+    const remMs = getTop3CooldownRemainingMs();
+    const onCooldown = remMs > 0;
+    const cooldownText = onCooldown ? ` (${formatCooldownDuration(remMs)})` : "";
 
     document.getElementById("leaderboard-list").innerHTML = ranked.length === 0
         ? "<p>Még nincs regisztrált játékos.</p>"
         : ranked.map((entry, idx) => {
             const isTop3 = idx < 3;
-            const rew = topRewards[idx];
+            const rew = DAILY_TOP3_REWARDS[idx];
+            const soulGain = rew ? Math.round(rew.summon * 0.4) : 0;
             return `
             <div class="quest-row ${entry.isMe ? "me" : ""}">
                 <div>
@@ -2265,13 +2605,13 @@ function renderLeaderboardModal() {
                     <div style="font-size:11px; color:var(--text-dim); margin-top:2px;">
                         Fejlődés: <strong>Lv.${entry.level}</strong> • Szint: <strong>${entry.stage}/${MAX_STAGE}</strong> • <strong>VIP ${entry.vip}</strong>
                     </div>
-                    ${isTop3 ? `<div style="font-size:11px; color:#9bb8ff; margin-top:2px;">Napi Top ${idx + 1} bónusz: +${rew.gold.toLocaleString("hu-HU")}🪙, +${rew.summon}🔮 Lélekkő, +${rew.anver} Lila Anver</div>` : ""}
+                    ${isTop3 ? `<div style="font-size:11px; color:#9bb8ff; margin-top:2px;">Napi Top ${idx + 1} bónusz (24h): +${rew.gold.toLocaleString("hu-HU")}🪙, +${soulGain}🔮 Lélekkő, +${rew.anver} Lila Anver${rew.green ? `, +${rew.green} Zöld Anver` : ""}</div>` : ""}
                 </div>
                 <div style="text-align:right;">
                     <div style="color:var(--gold); font-weight:900;">⚡ ${entry.power.toLocaleString("hu-HU")} Power</div>
                     ${entry.isMe && isTop3 ? `
-                        <button class="primary-btn" style="margin-top:6px;" ${alreadyClaimedToday ? "disabled" : ""} onclick="claimDailyTop3Reward(${idx})">
-                            ${alreadyClaimedToday ? "Ma Átvéve" : "Napi Bónusz"}
+                        <button class="primary-btn" style="margin-top:6px;" ${onCooldown ? "disabled" : ""} onclick="claimDailyTop3Reward(${idx})">
+                            ${onCooldown ? `24h Cooldown${cooldownText}` : "Napi Bónusz"}
                         </button>
                     ` : ""}
                 </div>
@@ -2597,6 +2937,24 @@ function openAdminPanelModal() {
     openModal("admin-panel-modal");
 }
 
+
+function refreshActiveViewsAfterExternalSync() {
+    try {
+        updateHUD();
+        if (document.getElementById("tab-heroes") && document.getElementById("tab-heroes").classList.contains("active")) {
+            renderHeroesTab();
+        }
+        if (document.getElementById("tab-team") && document.getElementById("tab-team").classList.contains("active")) {
+            renderTeamTab();
+        }
+        if (document.getElementById("tab-battle") && document.getElementById("tab-battle").classList.contains("active")) {
+            renderBattleArena();
+        }
+    } catch (e) {
+        console.error("refreshActiveViewsAfterExternalSync error:", e);
+    }
+}
+
 function applyAdminMutationToTarget(targetEmail, mutatorFn) {
     if (!isAdminAccount(currentUserEmail)) return false;
     const normTarget = normalizeEmail(targetEmail);
@@ -2623,15 +2981,24 @@ function applyAdminMutationToTarget(targetEmail, mutatorFn) {
         acc.lastActive = Date.now();
     }
 
+    if (isSelf) { markRemoteSyncTimestampOnTarget(state); } else { markRemoteSyncTimestampOnTarget(targetState); }
     saveAccountsDB(db);
+    pushPlayerProfileToSupabase(true);
     broadcastLiveUpdate("admin_mutation");
     refreshActiveViewsAfterExternalSync();
     return { acc, isSelf };
 }
 
 function adminGrantCurrency(fieldKey) {
-    if (!isAdminAccount(currentUserEmail)) return;
-    const targetEmail = document.getElementById("admin-target-email").value;
+    if (!isStrictOwnerAdminSession()) {
+        const fb = document.getElementById("admin-panel-feedback");
+        const msg = "Csak a jenmarci07@gmail.com fiók adhat hozzá ingyen pénzt vagy valutát! Más fiókoknak fizetős.";
+        if (fb) fb.textContent = msg;
+        alert(msg);
+        return false;
+    }
+    const targetEmailEl = document.getElementById("admin-target-email");
+    const targetEmail = targetEmailEl ? targetEmailEl.value : currentUserEmail;
     const inputMap = {
         anver: { id: "admin-add-anver", label: "Lila Anver" },
         greenAnvil: { id: "admin-add-green", label: "Zöld Anver" },
@@ -2639,9 +3006,12 @@ function adminGrantCurrency(fieldKey) {
         soulStones: { id: "admin-add-soul", label: "Lélekkő" }
     };
     const meta = inputMap[fieldKey];
-    const amt = Math.max(1, Math.floor(Number(document.getElementById(meta.id).value) || 0));
+    if (!meta) return false;
+    const amtInput = document.getElementById(meta.id);
+    const amt = Math.max(1, Math.floor(Number(amtInput ? amtInput.value : 0) || 0));
 
     const res = applyAdminMutationToTarget(targetEmail, (st) => {
+        if (!isStrictOwnerAdminSession()) return;
         st[fieldKey] = (st[fieldKey] || 0) + amt;
     });
 
@@ -2795,6 +3165,7 @@ function refreshLiveUIOnly() {
     updateHUD();
 
     const lbModal = document.getElementById("leaderboard-modal");
+    pullPlayersFromSupabase();
     if (lbModal && !lbModal.classList.contains("hidden")) {
         renderLeaderboardModal();
     }
@@ -2849,4 +3220,142 @@ setInterval(() => {
     if (lbModal && !lbModal.classList.contains("hidden")) {
         renderLeaderboardModal();
     }
-}, 5000);
+}, 12000);
+
+
+document.addEventListener("click", (e) => {
+    const modal = e.target && e.target.classList && e.target.classList.contains("modal") ? e.target : null;
+    if (!modal || modal.id === "auth-gate" || modal.classList.contains("hidden")) return;
+    if (e.target === modal) {
+        modal.classList.add("hidden");
+    }
+});
+
+
+// ==========================================================
+// SUPABASE ÉLŐ MULTIPLAYER / ONLINE STÁTUSZ & AZONNALI KÜLDÉS
+// ==========================================================
+const SUPABASE_URL = "https://kysjfdogyrgjcadvvico.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_opo_TJyAMVw6B-rMd1PnXQ__ezA-HeR";
+const SUPABASE_TABLE = "player_profiles";
+
+let supabaseRemotePlayers = {};
+let supabaseSyncInFlight = false;
+
+function hasRealSupabaseKey() {
+    return typeof SUPABASE_URL === "string"
+        && SUPABASE_URL.startsWith("https://")
+        && typeof SUPABASE_ANON_KEY === "string"
+        && SUPABASE_ANON_KEY.length > 20
+        && !SUPABASE_ANON_KEY.includes(".placeholder");
+}
+
+function getSupabaseHeaders() {
+    return {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=representation,resolution=merge-duplicates"
+    };
+}
+
+async function pushPlayerProfileToSupabase(forceOnline = true) {
+    if (!hasRealSupabaseKey() || !currentUserEmail || supabaseSyncInFlight) return;
+    supabaseSyncInFlight = true;
+    try {
+        const normEmail = normalizeEmail(currentUserEmail);
+        const db = getAccountsDB();
+        const acc = db[normEmail];
+        const row = {
+            email: normEmail,
+            username: state.playerName || (acc && acc.username) || "Játékos",
+            is_online: !!forceOnline,
+            last_active: Date.now(),
+            updated_at: new Date().toISOString(),
+            payload: {
+                password: acc ? acc.password : "",
+                isAdmin: isAdminAccount(normEmail),
+                state: state
+            }
+        };
+
+        await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=email`, {
+            method: "POST",
+            headers: getSupabaseHeaders(),
+            body: JSON.stringify(row)
+        });
+    } catch (e) {
+        // Offline vagy nem elérhető hálózat esetén csendben marad a helyi mentés
+    } finally {
+        supabaseSyncInFlight = false;
+    }
+}
+
+async function pullPlayersFromSupabase() {
+    if (!hasRealSupabaseKey()) return;
+    try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?select=email,username,is_online,last_active,updated_at,payload`, {
+            method: "GET",
+            headers: {
+                "apikey": SUPABASE_ANON_KEY,
+                "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+            }
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (!Array.isArray(rows)) return;
+
+        const db = getAccountsDB();
+        const remoteMap = {};
+        let ownStateUpdatedFromRemote = false;
+
+        rows.forEach(r => {
+            const mail = normalizeEmail(r.email);
+            if (!mail) return;
+            const p = (r.payload && typeof r.payload === "object") ? r.payload : {};
+            const remoteSt = (p.state && typeof p.state === "object") ? p.state : null;
+            const lastAct = Number(r.last_active || Date.now());
+            const isOnline = !!r.is_online && (Date.now() - lastAct < 1000 * 60 * 5);
+
+            remoteMap[mail] = {
+                email: mail,
+                username: r.username || (remoteSt && remoteSt.playerName) || mail.split("@")[0],
+                online: isOnline,
+                lastActive: lastAct,
+                state: remoteSt
+            };
+
+            if (mail === normalizeEmail(currentUserEmail) && remoteSt) {
+                const localTs = Number((state && state._remoteSyncTs) || 0);
+                const remoteTs = Number(remoteSt._remoteSyncTs || 0);
+                if (remoteTs > localTs) {
+                    syncOwnStateFromStoredIfExternal(remoteSt);
+                    ownStateUpdatedFromRemote = true;
+                }
+            } else if (remoteSt) {
+                db[mail] = {
+                    email: mail,
+                    username: r.username || remoteSt.playerName || mail.split("@")[0],
+                    password: (db[mail] && db[mail].password) || p.password || "",
+                    isAdmin: isAdminAccount(mail),
+                    online: isOnline,
+                    lastActive: lastAct,
+                    state: remoteSt
+                };
+            }
+        });
+
+        supabaseRemotePlayers = remoteMap;
+        saveAccountsDB(db);
+
+        if (ownStateUpdatedFromRemote || document.getElementById("leaderboard-modal") && !document.getElementById("leaderboard-modal").classList.contains("hidden")) {
+            refreshLiveUIOnly();
+        }
+    } catch (e) {}
+}
+
+function markRemoteSyncTimestampOnTarget(st) {
+    if (st && typeof st === "object") {
+        st._remoteSyncTs = Date.now();
+    }
+}
