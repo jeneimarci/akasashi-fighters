@@ -2818,10 +2818,6 @@ function renderCodexModal() {
 }
 
 // INDÍTÁS
-var SUPABASE_URL = SUPABASE_URL || "https://kysjfdogyrgjcadvvico.supabase.co";
-var SUPABASE_ANON_KEY = SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5c2pmZG9neXJnamNhZHZ2aWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNDcsImV4cCI6MjExMTM3NjI0N30.YTWV-xGDx3rhBxCR2TM3AW75mFS5FyDpxTjJn5H1a2A";
-var SUPABASE_TABLE = SUPABASE_TABLE || "player_profiles";
-
 initApp();
 
 function downloadAndroidApk() {
@@ -3247,9 +3243,7 @@ document.addEventListener("click", (e) => {
 // ==========================================================
 // SUPABASE ÉLŐ MULTIPLAYER / ONLINE STÁTUSZ & AZONNALI KÜLDÉS
 // ==========================================================
-const SUPABASE_URL = "https://kysjfdogyrgjcadvvico.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5c2pmZG9neXJnamNhZHZ2aWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNDcsImV4cCI6MjExMTM3NjI0N30.YTWV-xGDx3rhBxCR2TM3AW75mFS5FyDpxTjJn5H1a2A";
-const SUPABASE_TABLE = "player_profiles";
+
 
 let supabaseRemotePlayers = {};
 let supabaseSyncInFlight = false;
