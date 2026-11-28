@@ -1,3 +1,7 @@
+const SUPABASE_URL = "https://kysjfdogyrgjcadvvico.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5c2pmZG9neXJnamNhZHZ2aWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNDcsImV4cCI6MjExMTM3NjI0N30.YTWV-xGDx3rhBxCR2TM3AW75mFS5FyDpxTjJn5H1a2A";
+const SUPABASE_TABLE = "player_profiles";
+
 // ==========================================================
 // AKASASHI FIGHTERS (v8)
 // - Kötelező bejelentkezés: bejelentkezés nélkül nem lehet játszani
@@ -261,14 +265,15 @@ function loginSuccess(email) {
 
 function logoutUser() {
     if (currentUserEmail) {
-        saveGame(false);
+        const logoutEmail = currentUserEmail;
         const db = getAccountsDB();
-        if (db[currentUserEmail]) {
-            db[currentUserEmail].online = false;
-            db[currentUserEmail].lastActive = Date.now();
-            db[currentUserEmail].state = state;
+        if (db[logoutEmail]) {
+            db[logoutEmail].online = false;
+            db[logoutEmail].lastActive = Date.now();
+            db[logoutEmail].state = state;
             saveAccountsDB(db);
         }
+        pushOfflineStatusToSupabase(logoutEmail);
     }
     localStorage.removeItem(ACTIVE_USER_KEY);
     currentUserEmail = null;
@@ -399,6 +404,7 @@ function saveGame(showMsg = false) {
         logBattle(msg);
         showSaveProgressToast(msg);
     }
+    pushPlayerProfileToSupabase(true);
     broadcastLiveUpdate("save");
 }
 
@@ -452,6 +458,8 @@ function startSessionSystems() {
     autoSaveInterval = setInterval(() => {
         try { saveGame(false); } catch (e) {}
     }, 10000);
+
+    try { startSupabaseLiveLoop(); } catch (e) {}
 }
 
 // ==========================================================
@@ -2514,13 +2522,43 @@ function buyGreenAnvilUSD(amount, vip) {
 // ==========================================================
 // VALÓDI JÁTÉKOSOK POWER RANGLISTA (MINDEN BELÉPŐ + FEJLŐDÉSE + ONLINE/OFFLINE)
 // ==========================================================
-function computeRealPlayersLeaderboard() {
+function getMergedPlayersMap() {
     const db = getAccountsDB();
-    const realPlayers = Object.values(db).map(acc => {
-        const isMe = acc.email === currentUserEmail;
+    const merged = {};
+    Object.values(db).forEach(acc => {
+        if (!acc || !acc.email) return;
+        const mail = normalizeEmail(acc.email);
+        merged[mail] = {
+            email: mail,
+            username: acc.username || mail.split("@")[0],
+            online: !!acc.online && (Date.now() - (acc.lastActive || 0) < 1000 * 90),
+            lastActive: acc.lastActive || 0,
+            state: acc.state || {}
+        };
+    });
+    Object.values(supabaseRemotePlayers || {}).forEach(rem => {
+        if (!rem || !rem.email) return;
+        const mail = normalizeEmail(rem.email);
+        const existing = merged[mail];
+        const remSt = (rem.state && typeof rem.state === "object") ? rem.state : (existing ? existing.state : {});
+        merged[mail] = {
+            email: mail,
+            username: rem.username || (existing && existing.username) || mail.split("@")[0],
+            online: !!rem.online,
+            lastActive: Math.max(rem.lastActive || 0, existing ? existing.lastActive : 0),
+            state: remSt
+        };
+    });
+    return merged;
+}
+
+function computeRealPlayersLeaderboard() {
+    const merged = getMergedPlayersMap();
+    const realPlayers = Object.values(merged).map(acc => {
+        const isMe = normalizeEmail(acc.email) === normalizeEmail(currentUserEmail);
         const st = isMe ? state : (acc.state || {});
         const pwr = isMe ? getTotalTeamPower() : computePowerForState(st);
-        const isOnline = isMe ? true : (!!acc.online && (Date.now() - (acc.lastActive || 0) < 1000 * 60 * 15));
+        const isOnline = isMe ? true : !!acc.online;
         return {
             email: acc.email,
             name: acc.username,
@@ -2929,10 +2967,12 @@ async function openAdminPanelModal() {
     if (fb) fb.textContent = "";
 
     if (targetSelect) {
-        const entries = Object.values(db);
+        const merged = getMergedPlayersMap();
+        const entries = Object.values(merged);
         targetSelect.innerHTML = entries.map(acc => {
             const isMe = normalizeEmail(acc.email) === normalizeEmail(currentUserEmail);
-            return `<option value="${acc.email}">${acc.username} (${acc.email})${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
+            const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
+            return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
         }).join("");
         if (currentUserEmail) targetSelect.value = currentUserEmail;
     }
@@ -3334,8 +3374,8 @@ async function pullPlayersFromSupabase() {
             if (!mail) return;
             const p = (r.payload && typeof r.payload === "object") ? r.payload : {};
             const remoteSt = (p.state && typeof p.state === "object") ? p.state : null;
-            const lastAct = Number(r.last_active || Date.now());
-            const isOnline = !!r.is_online && (Date.now() - lastAct < 1000 * 60 * 5);
+            const lastAct = Number(r.last_active || 0);
+            const isOnline = !!r.is_online && (Date.now() - lastAct < 1000 * 90);
 
             remoteMap[mail] = {
                 email: mail,
@@ -3380,4 +3420,38 @@ function markRemoteSyncTimestampOnTarget(st) {
     if (st && typeof st === "object") {
         st._remoteSyncTs = Date.now();
     }
+}
+
+
+async function pushOfflineStatusToSupabase(emailToSetOffline) {
+    const mail = normalizeEmail(emailToSetOffline);
+    if (!hasRealSupabaseKey() || !mail) return;
+    try {
+        await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(mail)}`, {
+            method: "PATCH",
+            headers: getSupabaseHeaders(),
+            keepalive: true,
+            body: JSON.stringify({
+                is_online: false,
+                last_active: Date.now(),
+                updated_at: new Date().toISOString()
+            })
+        });
+    } catch (e) {}
+}
+
+window.addEventListener("beforeunload", () => {
+    if (currentUserEmail) {
+        pushOfflineStatusToSupabase(currentUserEmail);
+    }
+});
+
+let supabaseLiveLoopInterval = null;
+function startSupabaseLiveLoop() {
+    if (supabaseLiveLoopInterval) clearInterval(supabaseLiveLoopInterval);
+    supabaseLiveLoopInterval = setInterval(async () => {
+        if (!currentUserEmail || !hasRealSupabaseKey()) return;
+        await pushPlayerProfileToSupabase(true);
+        await pullPlayersFromSupabase();
+    }, 4500);
 }
