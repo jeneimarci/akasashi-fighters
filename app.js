@@ -49,7 +49,7 @@ function createDefaultState(playerName = "Játékos") {
         activeSpecialBoss: null,
         speed: 1,
         autoUlt: true,
-        pity: { hero: 0, equip: 0, limited_hero: 0, sigma_bundle: 0 },
+        pity: { hero: 0, equip: 0, limited_hero: 0, sigma_bundle: 0, maugli_banner: 0 },
         currentBanner: "hero",
         limitedEndTime: Date.now() + 7 * 24 * 60 * 60 * 1000,
         ownedHeroes: [],
@@ -1466,7 +1466,8 @@ function renderHeroCardHTML(unit, combat = false) {
     <div class="dxd-card ${dead} ${shieldClass}" id="card-${unit.uid}" data-rarity="${unit.rarity}" style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; height:auto;">
         <span class="card-badge-rarity">${unit.rarity}</span>
         <span class="card-badge-role ${unit.role}">${unit.role}</span>
-        <div class="card-art" style="width:100%; display:flex; justify-content:center; align-items:center;">
+        <div class="card-art" style="width:100%; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+            ${(unit.templateId === 53 || unit.isMaugli) ? `<div class="maugli-visual-header"><div class="maugli-conical-hat" title="Kínai kalap"></div><div class="maugli-slant-eyes" title="Húzott szem"><span class="maugli-eye-slit left"></span><span class="maugli-eye-slit right"></span></div></div>` : ""}
             ${createAnimePortraitSVG({ id: unit.templateId, gender: unit.gender || "F", hair: unit.hair, accent: unit.accent })}
         </div>
         <div class="card-footer" style="width:100%; box-sizing:border-box; margin-top:4px; ${(state.equippedSkins && state.equippedSkins[unit.templateId]) ? 'box-shadow: inset 0 1px 0 rgba(199,125,255,0.65); background: rgba(24,14,44,0.97);' : ''}">
@@ -2107,7 +2108,7 @@ function renderSpecialBosses() {
 // ==========================================================
 function switchGachaBanner(type) {
     state.currentBanner = type;
-    const keys = ["hero", "equip", "limited_hero", "sigma_bundle"];
+    const keys = ["hero", "equip", "limited_hero", "sigma_bundle", "maugli_banner"];
     document.querySelectorAll(".gacha-tab").forEach((b, i) => {
         b.classList.toggle("active", keys[i] === type);
     });
@@ -2118,20 +2119,21 @@ function updateGachaUI() {
     const b = state.currentBanner;
     const isLimited = b === "limited_hero";
     const isSigma = b === "sigma_bundle";
+    const isMaugliBanner = b === "maugli_banner";
     const stage = document.getElementById("summon-stage");
     stage.classList.toggle("limited-mode", isLimited);
-    stage.classList.toggle("sigma-mode", isSigma);
+    stage.classList.toggle("sigma-mode", isSigma || isMaugliBanner);
 
     const timerEl = document.getElementById("limited-timer");
-    timerEl.classList.toggle("hidden", !(isLimited || isSigma));
+    timerEl.classList.toggle("hidden", !(isLimited || isSigma || isMaugliBanner));
 
-    const maxPity = isSigma ? 150 : isLimited ? 100 : 80;
+    const maxPity = (isSigma || isMaugliBanner) ? 150 : isLimited ? 100 : 80;
     const curPity = state.pity[b] || 0;
     document.getElementById("pity-count").textContent = curPity;
     document.getElementById("pity-max").textContent = maxPity;
     document.getElementById("pity-fill").style.width = `${(curPity / maxPity) * 100}%`;
 
-    const useGreen = isLimited || isSigma;
+    const useGreen = isLimited || isSigma || isMaugliBanner;
     const iconHTML = useGreen ? `<i class="green-anvil-gem sm"></i>` : `<i class="anver-gem sm"></i>`;
     const currName = useGreen ? "Zöld Anver" : "Anver";
     document.getElementById("pull-1-cost").innerHTML = `${iconHTML} 1 ${currName}`;
@@ -2172,16 +2174,21 @@ function updateLimitedTimer() {
 
 function rollRarity(bannerType) {
     const isSigma = bannerType === "sigma_bundle";
+    const isMaugliBanner = bannerType === "maugli_banner";
     const isLimited = bannerType === "limited_hero";
-    const pityCap = isSigma ? 150 : isLimited ? 100 : 80;
+    const pityCap = (isSigma || isMaugliBanner) ? 150 : isLimited ? 100 : 80;
     state.pity[bannerType] = (state.pity[bannerType] || 0) + 1;
 
     if (state.pity[bannerType] >= pityCap) {
         state.pity[bannerType] = 0;
-        return isSigma ? "X" : "SSR";
+        return (isSigma || isMaugliBanner) ? "X" : "SSR";
     }
 
     const r = Math.random() * 100;
+    if ((isSigma || isMaugliBanner) && r < 0.8) {
+        state.pity[bannerType] = 0;
+        return "X";
+    }
     const ssrRate = isLimited ? 1.2 : 0.35;
     if (r < ssrRate) {
         state.pity[bannerType] = 0;
@@ -2235,6 +2242,7 @@ function doPull(count) {
                     sigmaHero.equip[eq.slot] = eq;
                 }
             });
+            state.pity["sigma_bundle"] = 0;
             state.ownedHeroes.push(sigmaHero);
 
             cards.push(`<div class="pull-reveal-item" ${delayStyle}>${renderHeroCardHTML(sigmaHero, false)}</div>`);
@@ -2252,7 +2260,14 @@ function doPull(count) {
                 `);
             });
             logBattle("⚡ 150 PITY! Megkaptad az [X] Sigma Alter karaktert és a teljes 5 részes Szigma X felszerelésszettet!");
-        } else if (b === "hero" || b === "limited_hero" || b === "sigma_bundle") {
+        } else if (b === "maugli_banner" && rarity === "X") {
+            state.pity["maugli_banner"] = 0;
+            const maugliHero = createHeroInstance(53);
+            state.ownedHeroes.push(maugliHero);
+            cards.push(`<div class="pull-reveal-item" ${delayStyle}>${renderHeroCardHTML(maugliHero, false)}</div>`);
+            logBattle("🏮 Megkaptad az [X] Nguyen Dzsángó Maugli karaktert! Pity nullázva.");
+            playMaugliPullSound();
+        } else if (b === "hero" || b === "limited_hero" || b === "sigma_bundle" || b === "maugli_banner") {
             let tpl;
             if (b === "limited_hero" && rarity === "SSR") {
                 tpl = HERO_TEMPLATES.find(h => h.id === 51);
@@ -3994,3 +4009,17 @@ window.addEventListener("pageshow", () => {
         pullPlayersFromSupabase();
     }
 });
+
+
+let maugliSongAudio = null;
+function playMaugliPullSound() {
+    try {
+        if (maugliSongAudio) {
+            maugliSongAudio.pause();
+            maugliSongAudio.currentTime = 0;
+        }
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=21");
+        maugliSongAudio.volume = 0.85;
+        maugliSongAudio.play().catch(() => {});
+    } catch (e) {}
+}

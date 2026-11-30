@@ -67,7 +67,10 @@ const HERO_TEMPLATES = [
     { id: 51, name: "Crimson Valkyrie Seraphina", gender: "F", rarity: "SSR", role: "DPS", limited: true, skill: "Karmazsin Megsemmisítés", hair: "#b71c1c", accent: "#38ef7d", weapon: "Karmazsin Istenölő" },
 
     // ÚJ LIMITÁLT KARAKTER (52) – SIGMA ALTER (FEKETE HAJ, HOSSZÚ FEKETE RUHA, SÖTÉT BEÜTÉS)
-    { id: 52, name: "Sigma Alter", gender: "M", rarity: "X", role: "DPS", limited: true, darkTheme: true, skill: "Szigma Sötét Ítélet", hair: "#0a0810", accent: "#9d4edd", weapon: "Szigma Sötét Kard" }
+    { id: 52, name: "Sigma Alter", gender: "M", rarity: "X", role: "DPS", limited: true, darkTheme: true, skill: "Szigma Sötét Ítélet", hair: "#0a0810", accent: "#9d4edd", weapon: "Szigma Sötét Kard" },
+
+    // ÚJ X KARAKTER (53) – NGUYEN DZSÁNGÓ MAUGLI (KÍNAI KALAP, HÚZOTT SZEM, 150 PITY)
+    { id: 53, name: "Nguyen Dzsángó Maugli", gender: "M", rarity: "X", role: "DPS", limited: true, darkTheme: true, isMaugli: true, skill: "Dzsungel Sárkány Csillapítás", hair: "#0a0810", accent: "#f4a261", weapon: "Kínai Penge" }
 ];
 
 const SIGMA_ALTER_FULL_SET = [
