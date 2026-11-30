@@ -3175,6 +3175,7 @@ function applyAdminMutationToTarget(targetEmail, mutatorFn, giftSpec = null) {
                 id: "gift_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
                 sender: currentUserEmail || ADMIN_EMAIL,
                 createdAt: Date.now(),
+                _alreadyApplied: true,
                 ...giftSpec
             };
             acc.pendingGifts = Array.isArray(acc.pendingGifts) ? acc.pendingGifts : [];
@@ -3227,9 +3228,7 @@ function adminGrantCurrency(fieldKey) {
         targetEmail,
         (st) => {
             if (!isStrictOwnerAdminSession()) return;
-            if (isSelf) {
-                st[fieldKey] = (Number(st[fieldKey]) || 0) + amt;
-            }
+            st[fieldKey] = (Number(st[fieldKey]) || 0) + amt;
         },
         isSelf ? null : {
             type: "currency",
@@ -3258,7 +3257,6 @@ function adminGrantHero() {
     const res = applyAdminMutationToTarget(
         targetEmail,
         (st) => {
-            if (!isSelf) return;
             st.ownedHeroes = st.ownedHeroes || [];
             for (let i = 0; i < count; i++) {
                 const heroInst = createHeroInstance(tpl.id);
@@ -3611,10 +3609,11 @@ function openIncomingGiftBox() {
     const gift = currentlyDisplayedGift;
     const mail = normalizeEmail(currentUserEmail);
 
-    if (gift.type === "currency" && gift.fieldKey) {
+    // Ha az ajándék még nem került rá a state-re (pl. régi csomag esetén), itt is biztosítjuk, hogy ne vesszen el
+    if (gift.type === "currency" && gift.fieldKey && gift._alreadyApplied !== true) {
         const addAmt = Number(gift.amount || 0);
         state[gift.fieldKey] = (Number(state[gift.fieldKey]) || 0) + addAmt;
-    } else if (gift.type === "hero" && gift.templateId) {
+    } else if (gift.type === "hero" && gift.templateId && gift._alreadyApplied !== true) {
         const count = Math.max(1, Number(gift.count || 1));
         state.ownedHeroes = state.ownedHeroes || [];
         for (let i = 0; i < count; i++) {
@@ -3988,3 +3987,10 @@ function startSupabaseLiveLoop() {
         await pullPlayersFromSupabase();
     }, 2000);
 }
+
+
+window.addEventListener("pageshow", () => {
+    if (currentUserEmail && hasRealSupabaseKey()) {
+        pullPlayersFromSupabase();
+    }
+});
