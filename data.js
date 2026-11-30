@@ -200,6 +200,37 @@ const HERO_BONDS = [
 ];
 
 function createAnimePortraitSVG(hero) {
+    const isMaugliPortrait = hero.id === 53 || !!hero.isMaugli;
+    if (isMaugliPortrait) {
+        return `
+        <svg width="102" height="102" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <radialGradient id="maugli-aura" cx="50%" cy="54%" r="55%">
+                    <stop offset="0%" stop-color="#f4a261" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#07050e" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="maugli-hat-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#f4a261"/>
+                    <stop offset="100%" stop-color="#c86d1d"/>
+                </linearGradient>
+            </defs>
+            <rect width="120" height="120" fill="#07050e"/>
+            <circle cx="60" cy="62" r="52" fill="url(#maugli-aura)"/>
+            <path d="M28,118 L34,77 Q60,69 86,77 L92,118 Z" fill="#171226" stroke="#f4a261" stroke-width="1.2"/>
+            <rect x="54" y="65" width="12" height="12" rx="3" fill="#e8be9e"/>
+            <path d="M41,49 Q41,71 60,75 Q79,71 79,49 Q79,34 60,34 Q41,34 41,49 Z" fill="#f2cba9"/>
+            <path d="M40,46 Q43,33 60,33 Q77,33 80,46 Q73,40 60,40 Q47,40 40,46 Z" fill="#09070f"/>
+            <!-- Vékony, húzott kínai szemek -->
+            <line x1="43" y1="53.5" x2="54" y2="51.8" stroke="#140b06" stroke-width="2.1" stroke-linecap="round"/>
+            <line x1="77" y1="53.5" x2="66" y2="51.8" stroke="#140b06" stroke-width="2.1" stroke-linecap="round"/>
+            <ellipse cx="48.5" cy="53" rx="4.6" ry="1.25" transform="rotate(-7 48.5 53)" fill="#140b06"/>
+            <ellipse cx="71.5" cy="53" rx="4.6" ry="1.25" transform="rotate(7 71.5 53)" fill="#140b06"/>
+            <path d="M55.5,64.5 Q60,66.5 64.5,64.5" fill="none" stroke="#8d5b4c" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- A fej tetején ülő kúpos kínai kalap -->
+            <polygon points="60,11 16,32 104,32" fill="url(#maugli-hat-grad)" stroke="#ffd166" stroke-width="1.2"/>
+            <path d="M16,32 Q60,38 104,32" fill="none" stroke="#ffd166" stroke-width="1.4"/>
+        </svg>`;
+    }
     const isSigmaDark = hero.id === 52;
     if (isSigmaDark) {
         return `

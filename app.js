@@ -1467,7 +1467,6 @@ function renderHeroCardHTML(unit, combat = false) {
         <span class="card-badge-rarity">${unit.rarity}</span>
         <span class="card-badge-role ${unit.role}">${unit.role}</span>
         <div class="card-art" style="width:100%; display:flex; flex-direction:column; justify-content:center; align-items:center;">
-            ${(unit.templateId === 53 || unit.isMaugli) ? `<div class="maugli-visual-header"><div class="maugli-conical-hat" title="Kínai kalap"></div><div class="maugli-slant-eyes" title="Húzott szem"><span class="maugli-eye-slit left"></span><span class="maugli-eye-slit right"></span></div></div>` : ""}
             ${createAnimePortraitSVG({ id: unit.templateId, gender: unit.gender || "F", hair: unit.hair, accent: unit.accent })}
         </div>
         <div class="card-footer" style="width:100%; box-sizing:border-box; margin-top:4px; ${(state.equippedSkins && state.equippedSkins[unit.templateId]) ? 'box-shadow: inset 0 1px 0 rgba(199,125,255,0.65); background: rgba(24,14,44,0.97);' : ''}">
@@ -4018,7 +4017,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=21");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=22");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
