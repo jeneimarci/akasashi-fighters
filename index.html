@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Akasashi Fighters (v8)</title>
-    <link rel="stylesheet" href="style.css?v=11">
+    <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="locked-auth">
     <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
@@ -513,7 +513,26 @@
         </div>
     </div>
 
-    <script src="data.js?v=11"></script>
-    <script src="app.js?v=11"></script>
+
+    <!-- AJÁNDÉKDOBOZ (ADMIN AJÁNDÉK) MODÁL -->
+    <div id="gift-drop-modal" class="modal hidden">
+        <div class="modal-box gift-box-card animated-pop" style="max-width: 420px;">
+            <div style="font-size:11px; letter-spacing:1.2px; text-transform:uppercase; color:#c77dff; font-weight:800;">
+                🎁 Új Admin Ajándék Érkezett!
+            </div>
+            <div class="gift-chest-icon">🎁</div>
+            <h2 style="margin:0 0 6px;">Ajándék Doboz</h2>
+            <p id="gift-drop-sender" style="font-size:12px; color:var(--text-dim); margin:0 0 8px;">
+                Feladó: Adminisztrátor (jenmarci07@gmail.com)
+            </p>
+            <div id="gift-drop-items" class="gift-reward-summary"></div>
+            <button id="gift-open-btn" class="gift-claim-btn" onclick="openIncomingGiftBox()">
+                ✨ Ajándék Kinyitása és Jóváírása
+            </button>
+        </div>
+    </div>
+
+    <script src="data.js?v=14"></script>
+    <script src="app.js?v=14"></script>
 </body>
 </html>
