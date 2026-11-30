@@ -1,7 +1,6 @@
 const SUPABASE_URL = "https://kysjfdogyrgjcadvvico.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5c2pmZG9neXJnamNhZHZ2aWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNDcsImV4cCI2MjExMzczNjI0N30.YTWV-xGDx3rhBxCR2TM3AW75mFS5FyDpxTjJn5H1a2A";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5c2pmZG9neXJnamNhZHZ2aWNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MDAyNDcsImV4cCI6MjExMTM3NjI0N30.YTWV-xGDx3rhBxCR2TM3AW75mFS5FyDpxTjJn5H1a2A";
 const SUPABASE_TABLE = "player_profiles";
-
 
 // ==========================================================
 // AKASASHI FIGHTERS (v8)
@@ -309,11 +308,11 @@ async function confirmDeleteOwnAccount() {
 
     const emailToDelete = normalizeEmail(currentUserEmail);
     const db = getAccountsDB();
-    if (db[emailToDelete]) {
-        delete db[emailToDelete];
-        saveAccountsDB(db);
-    }
-    await markAccountDeletedLocallyAndRemote(emailToDelete);
+    Object.keys(db).forEach(k => {
+        if (normalizeEmail(k) === emailToDelete) delete db[k];
+    });
+    saveAccountsDB(db);
+    await deletePlayerAccountFromSupabase(emailToDelete);
 
     localStorage.removeItem(ACTIVE_USER_KEY);
     currentUserEmail = null;
@@ -361,6 +360,17 @@ function saveNewPlayerName() {
     logBattle(`✏️ Új játékosnév beállítva: ${newName}`);
 }
 
+window.addEventListener("beforeunload", () => {
+    if (currentUserEmail) {
+        const db = getAccountsDB();
+        if (db[currentUserEmail]) {
+            db[currentUserEmail].online = false;
+            db[currentUserEmail].lastActive = Date.now();
+            db[currentUserEmail].state = state;
+            saveAccountsDB(db);
+        }
+    }
+});
 
 function showSaveProgressToast(msg) {
     let toast = document.getElementById("save-progress-toast");
@@ -2532,64 +2542,6 @@ function saveDeletedAccountsSet(setObj) {
     } catch (e) {}
 }
 
-async function markAccountDeletedLocallyAndRemote(emailToDelete) {
-    const mail = normalizeEmail(emailToDelete);
-    if (!mail) return;
-    const setObj = getDeletedAccountsSet();
-    setObj.add(mail);
-    saveDeletedAccountsSet(setObj);
-
-    if (supabaseRemotePlayers && supabaseRemotePlayers[mail]) {
-        delete supabaseRemotePlayers[mail];
-    }
-
-    if (hasRealSupabaseKey()) {
-        try {
-            const delHeaders = {
-                "apikey": SUPABASE_ANON_KEY,
-                "Prefer": "return=representation"
-            };
-            if (typeof SUPABASE_ANON_KEY === "string" && SUPABASE_ANON_KEY.startsWith("eyJ")) {
-                delHeaders["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
-            }
-
-            const delRes = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(mail)}`, {
-                method: "DELETE",
-                headers: delHeaders,
-                keepalive: true
-            });
-
-            let deletedRowsCount = 0;
-            if (delRes.ok) {
-                try {
-                    const deletedJson = await delRes.json();
-                    deletedRowsCount = Array.isArray(deletedJson) ? deletedJson.length : 0;
-                } catch (_) {
-                    deletedRowsCount = 1;
-                }
-            }
-
-            // Ha a DELETE policy még nincs engedélyezve a Supabase-ben (0 törölt sor), tartalékként jelöljük töröltként,
-            // de ha sikeresen törölte a sort az adatbázisból, nem írunk vissza új sort!
-            if (deletedRowsCount === 0) {
-                await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(mail)}`, {
-                    method: "PATCH",
-                    headers: getSupabaseHeaders(),
-                    keepalive: true,
-                    body: JSON.stringify({
-                        is_online: false,
-                        last_active: Date.now(),
-                        updated_at: new Date().toISOString(),
-                        payload: { deleted: true }
-                    })
-                });
-            }
-        } catch (e) {
-            console.error("Supabase fióktörlés hiba:", e);
-        }
-    }
-}
-
 function formatLastSeenAgo(lastActiveTs) {
     const ts = Number(lastActiveTs || 0);
     if (!ts || ts <= 0) return "ismeretlen ideje";
@@ -2607,15 +2559,10 @@ function formatLastSeenAgo(lastActiveTs) {
     return remHours > 0 ? `${diffDays} napja és ${remHours} órája` : `${diffDays} napja`;
 }
 
-let supabaseHasSyncedOnce = false;
-
 function getMergedPlayersMap() {
     const db = getAccountsDB();
     const deletedSet = getDeletedAccountsSet();
     const merged = {};
-    const myMail = normalizeEmail(currentUserEmail);
-
-    // 1. Először betöltjük a helyi db-ben lévő fiókokat (ha még nem futott le az első Supabase pull, vagy ugyanazon a böngészőn vannak)
     Object.values(db).forEach(acc => {
         if (!acc || !acc.email) return;
         const mail = normalizeEmail(acc.email);
@@ -2628,8 +2575,6 @@ function getMergedPlayersMap() {
             state: acc.state || {}
         };
     });
-
-    // 2. Felülírjuk és kiegészítjük a Supabase-ből érkező élő online/offline játékosokkal!
     Object.values(supabaseRemotePlayers || {}).forEach(rem => {
         if (!rem || !rem.email) return;
         const mail = normalizeEmail(rem.email);
@@ -2645,13 +2590,6 @@ function getMergedPlayersMap() {
             state: remSt
         };
     });
-
-    if (myMail && merged[myMail]) {
-        merged[myMail].online = true;
-        merged[myMail].lastActive = Date.now();
-        merged[myMail].state = state || merged[myMail].state;
-    }
-
     return merged;
 }
 
@@ -3123,13 +3061,41 @@ function enforceAdminUiVisibility() {
     }
 }
 
-function enqueueGiftToTargetAccount(normTarget, acc, giftObj) {
-    if (!acc) return;
-    acc.pendingGifts = Array.isArray(acc.pendingGifts) ? acc.pendingGifts : [];
-    acc.pendingGifts.push(giftObj);
-    acc.state = acc.state || createDefaultState(acc.username);
-    acc.state.pendingGifts = [...acc.pendingGifts];
-    acc.state._giftSyncTs = Date.now() + 5;
+function showAdminSentConfirmation(text) {
+    const fb = document.getElementById("admin-panel-feedback");
+    if (fb) fb.textContent = text;
+    if (typeof showSaveProgressToast === "function") {
+        showSaveProgressToast(text);
+    }
+    if (typeof logBattle === "function") {
+        logBattle(`🛡️ ${text}`);
+    }
+}
+
+function buildFreshStarterOnlyState(playerName) {
+    const fresh = createDefaultState(playerName || "Játékos");
+    const starterIds = [26, 38, 14, 39, 27];
+    fresh.ownedHeroes = [];
+    fresh.team = [null, null, null, null, null];
+    starterIds.forEach((id, idx) => {
+        const hero = createHeroInstance(id);
+        if (hero) {
+            const stats = getHeroStats(hero);
+            hero.maxHp = stats.maxHp;
+            hero.currentHp = stats.maxHp;
+            fresh.ownedHeroes.push(hero);
+            fresh.team[idx] = hero.uid;
+        }
+    });
+    if (fresh.ownedHeroes[0]) {
+        fresh.selectedUpgradeHeroUid = fresh.ownedHeroes[0].uid;
+    }
+    fresh.gold = 0;
+    fresh.soulStones = 0;
+    fresh.summonStones = 0;
+    fresh.anver = 0;
+    fresh.greenAnvil = 0;
+    return fresh;
 }
 
 function applyAdminMutationToTarget(targetEmail, mutatorFn, giftSpec = null) {
@@ -3184,7 +3150,7 @@ function applyAdminMutationToTarget(targetEmail, mutatorFn, giftSpec = null) {
 
     mutatorFn(targetState, acc);
 
-    const syncTs = Date.now() + 5;
+    const syncTs = Date.now() + 10;
     targetState._remoteSyncTs = syncTs;
 
     if (isSelf) {
@@ -3201,17 +3167,16 @@ function applyAdminMutationToTarget(targetEmail, mutatorFn, giftSpec = null) {
         renderTeamTab();
         renderBattleArena();
     } else {
-        const giftEntry = giftSpec ? {
-            id: "gift_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-            sender: currentUserEmail || ADMIN_EMAIL,
-            createdAt: Date.now(),
-            ...giftSpec
-        } : null;
-
-        if (giftEntry) {
-            enqueueGiftToTargetAccount(normTarget, acc, giftEntry);
+        if (giftSpec) {
+            const giftEntry = {
+                id: "gift_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+                sender: currentUserEmail || ADMIN_EMAIL,
+                createdAt: Date.now(),
+                ...giftSpec
+            };
+            acc.pendingGifts = Array.isArray(acc.pendingGifts) ? acc.pendingGifts : [];
+            acc.pendingGifts.push(giftEntry);
             targetState.pendingGifts = [...acc.pendingGifts];
-            targetState._giftSyncTs = syncTs;
         }
 
         acc.state = targetState;
@@ -3226,24 +3191,9 @@ function applyAdminMutationToTarget(targetEmail, mutatorFn, giftSpec = null) {
         pushTargetPlayerProfileToSupabase(normTarget, acc, targetState, true);
     }
 
-    if (typeof broadcastLiveUpdate === "function") {
-        broadcastLiveUpdate("admin_mutation");
-    }
-    if (typeof refreshActiveViewsAfterExternalSync === "function") {
-        refreshActiveViewsAfterExternalSync();
-    }
+    broadcastLiveUpdate("admin_mutation");
+    refreshActiveViewsAfterExternalSync();
     return { acc, isSelf };
-}
-
-function showAdminSentConfirmation(text) {
-    const fb = document.getElementById("admin-panel-feedback");
-    if (fb) fb.textContent = text;
-    if (typeof showSaveProgressToast === "function") {
-        showSaveProgressToast(text);
-    }
-    if (typeof logBattle === "function") {
-        logBattle(`🛡️ ${text}`);
-    }
 }
 
 function adminGrantCurrency(fieldKey) {
@@ -3287,8 +3237,7 @@ function adminGrantCurrency(fieldKey) {
     );
 
     if (res) {
-        const msg = `Sikeresen elküldve -> ${res.acc.username}! (+${amt.toLocaleString("hu-HU")} ${meta.label})`;
-        showAdminSentConfirmation(msg);
+        showAdminSentConfirmation(`Sikeresen elküldve -> ${res.acc.username}! (+${amt.toLocaleString("hu-HU")} ${meta.label})`);
     }
 }
 
@@ -3328,8 +3277,7 @@ function adminGrantHero() {
     );
 
     if (res) {
-        const msg = `Sikeresen elküldve -> ${res.acc.username}! (${count}x [${tpl.rarity}] ${tpl.name})`;
-        showAdminSentConfirmation(msg);
+        showAdminSentConfirmation(`Sikeresen elküldve -> ${res.acc.username}! (${count}x [${tpl.rarity}] ${tpl.name})`);
     }
 }
 
@@ -3350,114 +3298,23 @@ function adminResetStageProgress() {
     });
 
     if (res) {
-        const msg = `Sikeresen elküldve -> ${res.acc.username}! (Fő szint és torony haladás nullázva)`;
-        showAdminSentConfirmation(msg);
+        showAdminSentConfirmation(`Sikeresen elküldve -> ${res.acc.username}! (Fő szint és torony haladás nullázva)`);
     }
 }
 
-
-async function adminHardDeleteTargetAccount() {
-    if (!isStrictOwnerAdminSession()) {
-        return alert("Ehhez a művelethez csak a jenmarci07@gmail.com adminisztrátor fér hozzá!");
-    }
-    const targetSelect = document.getElementById("admin-target-email");
-    const targetEmail = normalizeEmail(targetSelect ? targetSelect.value : "");
-    if (!targetEmail) return;
-    if (targetEmail === normalizeEmail(currentUserEmail)) {
-        return alert("A saját admin fiókodat (jenmarci07@gmail.com) innen nem törölheted!");
-    }
-
-    const merged = getMergedPlayersMap();
-    const targetInfo = merged[targetEmail];
-    const displayName = (targetInfo && targetInfo.username) ? `${targetInfo.username} (${targetEmail})` : targetEmail;
-
-    if (!confirm(`Biztosan VÉGLEGESEN törlöd ezt a fiókot az adatbázisból és a ranglistáról?\n\n${displayName}\n\nEz a művelet nem vonható vissza!`)) {
-        return;
-    }
-
-    const db = getAccountsDB();
-    Object.keys(db).forEach(k => {
-        if (normalizeEmail(k) === targetEmail) {
-            delete db[k];
-        }
-    });
-    saveAccountsDB(db);
-
-    await markAccountDeletedLocallyAndRemote(targetEmail);
-    await pullPlayersFromSupabase();
-    updateHUD();
-    renderLeaderboardModal();
-
-    if (targetSelect) {
-        const freshMerged = getMergedPlayersMap();
-        targetSelect.innerHTML = Object.values(freshMerged).map(acc => {
-            const isMe = normalizeEmail(acc.email) === normalizeEmail(currentUserEmail);
-            const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
-            return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
-        }).join("");
-        if (currentUserEmail) targetSelect.value = normalizeEmail(currentUserEmail);
-    }
-
-    const msg = `🗑️ Fiók véglegesen törölve az adatbázisból és a ranglistáról: ${displayName}`;
-    showAdminSentConfirmation(msg);
-}
-
-async function adminPurgeStaleLocalAccounts() {
+function adminResetCurrencies(keysToReset, labelText) {
     if (!isStrictOwnerAdminSession()) return;
-    supabaseRemotePlayers = {};
-    supabaseHasSyncedOnce = false;
-    await pullPlayersFromSupabase();
-    const db = getAccountsDB();
-    const activeEmails = new Set(Object.keys(supabaseRemotePlayers || {}));
-    const myMail = normalizeEmail(currentUserEmail);
-    Object.keys(db).forEach(k => {
-        const norm = normalizeEmail(k);
-        if (norm !== myMail && !activeEmails.has(norm)) {
-            delete db[k];
-        }
+    const targetEmail = document.getElementById("admin-target-email").value;
+
+    const res = applyAdminMutationToTarget(targetEmail, (st) => {
+        keysToReset.forEach((k) => {
+            st[k] = 0;
+        });
     });
-    saveAccountsDB(db);
-    updateHUD();
-    renderLeaderboardModal();
-    const targetSelect = document.getElementById("admin-target-email");
-    if (targetSelect) {
-        const freshMerged = getMergedPlayersMap();
-        targetSelect.innerHTML = Object.values(freshMerged).map(acc => {
-            const isMe = normalizeEmail(acc.email) === myMail;
-            const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
-            return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
-        }).join("");
-        if (myMail) targetSelect.value = myMail;
+
+    if (res) {
+        showAdminSentConfirmation(`Sikeresen elküldve -> ${res.acc.username}! (${labelText} nullázva)`);
     }
-    showAdminSentConfirmation("🔄 Ranglista és helyi gyorsítótár sikeresen szinkronizálva az adatbázissal!");
-}
-
-
-
-function buildFreshStarterOnlyState(playerName) {
-    const fresh = createDefaultState(playerName || "Játékos");
-    const starterIds = [26, 38, 14, 39, 27];
-    fresh.ownedHeroes = [];
-    fresh.team = [null, null, null, null, null];
-    starterIds.forEach((id, idx) => {
-        const hero = createHeroInstance(id);
-        if (hero) {
-            const stats = getHeroStats(hero);
-            hero.maxHp = stats.maxHp;
-            hero.currentHp = stats.maxHp;
-            fresh.ownedHeroes.push(hero);
-            fresh.team[idx] = hero.uid;
-        }
-    });
-    if (fresh.ownedHeroes[0]) {
-        fresh.selectedUpgradeHeroUid = fresh.ownedHeroes[0].uid;
-    }
-    fresh.gold = 0;
-    fresh.soulStones = 0;
-    fresh.summonStones = 0;
-    fresh.anver = 0;
-    fresh.greenAnvil = 0;
-    return fresh;
 }
 
 function adminFullResetTargetAccount() {
@@ -3484,7 +3341,6 @@ function adminFullResetTargetAccount() {
         fresh.issuedPromoCodes = keepIssued;
         fresh.usedPromoCodes = keepUsed;
 
-        // Töröljük a régi kulcsokat és másoljuk át a tiszta alap állapotot
         Object.keys(st).forEach(k => { delete st[k]; });
         Object.assign(st, fresh);
 
@@ -3501,26 +3357,51 @@ function adminFullResetTargetAccount() {
     });
 
     if (res) {
-        const msg = `💥 Teljes fiók nullázva -> ${res.acc.username}! (Minden pénz/karakter elvéve, csak az 5 alap karakter maradt meg)`;
-        showAdminSentConfirmation(msg);
+        showAdminSentConfirmation(`💥 Teljes fiók nullázva -> ${res.acc.username}! (Minden pénz/karakter elvéve, csak az 5 alap karakter maradt meg)`);
     }
 }
 
-
-function adminResetCurrencies(keysToReset, labelText) {
-    if (!isStrictOwnerAdminSession()) return;
-    const targetEmail = document.getElementById("admin-target-email").value;
-
-    const res = applyAdminMutationToTarget(targetEmail, (st) => {
-        keysToReset.forEach((k) => {
-            st[k] = 0;
-        });
-    });
-
-    if (res) {
-        const msg = `Sikeresen elküldve -> ${res.acc.username}! (${labelText} nullázva)`;
-        showAdminSentConfirmation(msg);
+async function adminHardDeleteTargetAccount() {
+    if (!isStrictOwnerAdminSession()) {
+        return alert("Ehhez a művelethez csak a jenmarci07@gmail.com adminisztrátor fér hozzá!");
     }
+    const targetSelect = document.getElementById("admin-target-email");
+    const targetEmail = normalizeEmail(targetSelect ? targetSelect.value : "");
+    if (!targetEmail) return;
+    if (targetEmail === normalizeEmail(currentUserEmail)) {
+        return alert("A saját admin fiókodat (jenmarci07@gmail.com) innen nem törölheted!");
+    }
+
+    const merged = getMergedPlayersMap();
+    const targetInfo = merged[targetEmail];
+    const displayName = (targetInfo && targetInfo.username) ? `${targetInfo.username} (${targetEmail})` : targetEmail;
+
+    if (!confirm(`Biztosan VÉGLEGESEN törlöd ezt a fiókot az adatbázisból és a ranglistáról?\n\n${displayName}\n\nEz a művelet nem vonható vissza!`)) {
+        return;
+    }
+
+    const db = getAccountsDB();
+    Object.keys(db).forEach(k => {
+        if (normalizeEmail(k) === targetEmail) delete db[k];
+    });
+    saveAccountsDB(db);
+
+    await deletePlayerAccountFromSupabase(targetEmail);
+    await pullPlayersFromSupabase();
+    updateHUD();
+    renderLeaderboardModal();
+
+    if (targetSelect) {
+        const freshMerged = getMergedPlayersMap();
+        targetSelect.innerHTML = Object.values(freshMerged).map(acc => {
+            const isMe = normalizeEmail(acc.email) === normalizeEmail(currentUserEmail);
+            const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
+            return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
+        }).join("");
+        if (currentUserEmail) targetSelect.value = normalizeEmail(currentUserEmail);
+    }
+
+    showAdminSentConfirmation(`🗑️ Fiók véglegesen törölve az adatbázisból és a ranglistáról: ${displayName}`);
 }
 
 // ==========================================================
@@ -3645,29 +3526,14 @@ setInterval(() => {
         db[currentUserEmail].lastActive = Date.now();
         localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
     }
-    const lbModal = document.getElementById("leaderboard-modal");
-    if (lbModal && !lbModal.classList.contains("hidden")) {
-        renderLeaderboardModal();
-    }
-}, 12000);
-
-
-document.addEventListener("click", (e) => {
-    const modal = e.target && e.target.classList && e.target.classList.contains("modal") ? e.target : null;
-    if (!modal || modal.id === "auth-gate" || modal.classList.contains("hidden")) return;
-    if (e.target === modal) {
-        modal.classList.add("hidden");
-    }
-});
-
-
+    const lbModal// ==========================================================
+// SUPABASE ÉLŐ MULTIPLAYER, AJÁNDÉKDOBOZ & ADATBÁZIS-TÖRLÉS
 // ==========================================================
-// SUPABASE ÉLŐ MULTIPLAYER / ONLINE STÁTUSZ & AZONNALI KÜLDÉS
-// ==========================================================
-
 
 let supabaseRemotePlayers = {};
 let supabaseSyncInFlight = false;
+let activeGiftQueueForUser = [];
+let currentlyDisplayedGift = null;
 
 function hasRealSupabaseKey() {
     return typeof SUPABASE_URL === "string"
@@ -3689,19 +3555,6 @@ function getSupabaseHeaders() {
     }
     return headers;
 }
-
-
-
-function markRemoteSyncTimestampOnTarget(st) {
-    if (st && typeof st === "object") {
-        st._remoteSyncTs = Date.now();
-    }
-}
-
-
-
-let activeGiftQueueForUser = [];
-let currentlyDisplayedGift = null;
 
 function collectPendingGiftsForCurrentUser(remotePayload, remoteSt) {
     const mail = normalizeEmail(currentUserEmail);
@@ -3771,7 +3624,7 @@ function openIncomingGiftBox() {
 
     activeGiftQueueForUser = activeGiftQueueForUser.filter(item => item.id !== gift.id);
     state.pendingGifts = [...activeGiftQueueForUser];
-    state._remoteSyncTs = Date.now() + 5;
+    state._remoteSyncTs = Date.now() + 10;
 
     const db = getAccountsDB();
     if (db[mail]) {
@@ -3802,6 +3655,62 @@ function openIncomingGiftBox() {
 
     if (activeGiftQueueForUser.length > 0) {
         setTimeout(() => presentNextGiftBoxIfAny(), 250);
+    }
+}
+
+async function deletePlayerAccountFromSupabase(emailToDelete) {
+    const mail = normalizeEmail(emailToDelete);
+    if (!mail) return;
+    const setObj = getDeletedAccountsSet();
+    setObj.add(mail);
+    saveDeletedAccountsSet(setObj);
+
+    if (supabaseRemotePlayers && supabaseRemotePlayers[mail]) {
+        delete supabaseRemotePlayers[mail];
+    }
+
+    if (hasRealSupabaseKey()) {
+        try {
+            const delHeaders = {
+                "apikey": SUPABASE_ANON_KEY,
+                "Prefer": "return=representation"
+            };
+            if (typeof SUPABASE_ANON_KEY === "string" && SUPABASE_ANON_KEY.startsWith("eyJ")) {
+                delHeaders["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
+            }
+
+            const delRes = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(mail)}`, {
+                method: "DELETE",
+                headers: delHeaders,
+                keepalive: true
+            });
+
+            let deletedRowsCount = 0;
+            if (delRes.ok) {
+                try {
+                    const deletedJson = await delRes.json();
+                    deletedRowsCount = Array.isArray(deletedJson) ? deletedJson.length : 0;
+                } catch (_) {
+                    deletedRowsCount = 1;
+                }
+            }
+
+            if (deletedRowsCount === 0) {
+                await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(mail)}`, {
+                    method: "PATCH",
+                    headers: getSupabaseHeaders(),
+                    keepalive: true,
+                    body: JSON.stringify({
+                        is_online: false,
+                        last_active: Date.now(),
+                        updated_at: new Date().toISOString(),
+                        payload: { deleted: true }
+                    })
+                });
+            }
+        } catch (e) {
+            console.error("Supabase fióktörlés hiba:", e);
+        }
     }
 }
 
@@ -3918,12 +3827,9 @@ async function pullPlayersFromSupabase() {
             const p = (r.payload && typeof r.payload === "object") ? r.payload : {};
             if (p.deleted === true) {
                 deletedSet.add(mail);
-                if (db[mail]) {
-                    delete db[mail];
-                }
+                if (db[mail]) delete db[mail];
                 return;
             }
-            // Ha a fiók aktívan szerepel az adatbázisban, biztosan ne legyen blokkolva helyileg
             if (deletedSet.has(mail)) {
                 deletedSet.delete(mail);
             }
@@ -3981,20 +3887,10 @@ async function pullPlayersFromSupabase() {
             }
         });
 
-        // A Supabase adatbázis a hiteles lista: minden olyan régi helyi fiókot törlünk a localStorage-ból,
-        // ami már nincs benne az adatbázisban (pl. adatbázisból törölt fiókok)!
-        const prevRemoteKeys = Object.keys(supabaseRemotePlayers || {});
+        // Ha egy fiókot töröltek az adatbázisból (már nincs benne a Supabase rows listájában),
+        // töröljük a helyi tárolóból is, hogy a többi játékos ranglistájáról is azonnal eltűnjön!
+        let remoteListChanged = false;
         const activeRemoteEmails = new Set(Object.keys(remoteMap));
-        let remoteListChanged = !supabaseHasSyncedOnce || (prevRemoteKeys.length !== activeRemoteEmails.size);
-        if (!remoteListChanged) {
-            for (const k of prevRemoteKeys) {
-                if (!activeRemoteEmails.has(k)) {
-                    remoteListChanged = true;
-                    break;
-                }
-            }
-        }
-
         Object.keys(db).forEach(localMail => {
             const normLocal = normalizeEmail(localMail);
             if (!normLocal) return;
@@ -4008,7 +3904,6 @@ async function pullPlayersFromSupabase() {
         saveDeletedAccountsSet(deletedSet);
 
         supabaseRemotePlayers = remoteMap;
-        supabaseHasSyncedOnce = true;
         saveAccountsDB(db);
 
         if (remoteListChanged) {
@@ -4018,24 +3913,14 @@ async function pullPlayersFromSupabase() {
         if (ownStateUpdatedFromRemote || remoteListChanged || (document.getElementById("leaderboard-modal") && !document.getElementById("leaderboard-modal").classList.contains("hidden"))) {
             renderLeaderboardModal();
         }
-        const adminModal = document.getElementById("admin-panel-modal");
-        if (remoteListChanged && adminModal && !adminModal.classList.contains("hidden")) {
-            const targetSelect = document.getElementById("admin-target-email");
-            if (targetSelect) {
-                const prevVal = targetSelect.value;
-                const merged = getMergedPlayersMap();
-                targetSelect.innerHTML = Object.values(merged).map(acc => {
-                    const isMe = normalizeEmail(acc.email) === normalizeEmail(currentUserEmail);
-                    const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
-                    return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
-                }).join("");
-                if (prevVal && merged[normalizeEmail(prevVal)]) {
-                    targetSelect.value = prevVal;
-                }
-            }
-        }
     } catch (e) {
         console.error("Supabase pull kivétel:", e);
+    }
+}
+
+function markRemoteSyncTimestampOnTarget(st) {
+    if (st && typeof st === "object") {
+        st._remoteSyncTs = Date.now() + 10;
     }
 }
 
@@ -4071,5 +3956,5 @@ function startSupabaseLiveLoop() {
         if (!currentUserEmail || !hasRealSupabaseKey()) return;
         await pushPlayerProfileToSupabase(true);
         await pullPlayersFromSupabase();
-    }, 1500);
+    }, 2000);
 }
