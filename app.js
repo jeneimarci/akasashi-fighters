@@ -2153,11 +2153,16 @@ function updateGachaUI() {
         document.getElementById("banner-title").textContent = "👑 Crimson Valkyrie Seraphina (Limitált SSR)";
         document.getElementById("banner-desc").textContent = "Kizárólag Zöld Anverlal idézhető! 100. húzásnál garantált SSR!";
         document.getElementById("odds-caption").textContent = "Limitált Banner: 100. húzásnál FIX SSR (Kiemelt: Crimson Valkyrie Seraphina)!";
-    } else {
+    } else if (b === "sigma_bundle") {
         document.getElementById("banner-tag").textContent = "150 PITY LIMITÁLT CSOMAG (KARAKTER + TELJES SZETT)";
         document.getElementById("banner-title").textContent = "⚡ Sigma Alter + Teljes Szigma Felszerelésszett";
         document.getElementById("banner-desc").textContent = "Kizárólag 150. húzásnál jön ki FIXEN! Ekkor EGYBEN kapod meg Sigma Alter karaktert és mind az 5 Szigma SSR felszerelést!";
         document.getElementById("odds-caption").textContent = "Sigma Alter Banner: Csak 150. húzásnál FIX (Karakter + Kard + Sisak + Mellvért + Nadrág + Cipő egyben)!";
+    } else if (b === "maugli_banner") {
+        document.getElementById("banner-tag").textContent = "KÜLÖN X BANNER • 150 PITY (KARAKTER + SAJÁT X SZETT)";
+        document.getElementById("banner-title").textContent = "🏮 Nguyen Dzsángó Maugli + Saját Teljes X Szett";
+        document.getElementById("banner-desc").textContent = "150. húzásnál FIX [X] Nguyen Dzsángó Maugli + az 5 részes saját X felszerelésszettje egyben! Ha előbb kihúzod, a pity azonnal nullázódik.";
+        document.getElementById("odds-caption").textContent = "Nguyen Dzsángó Maugli Banner: Fix [X] Maugli + teljes saját X szett (korai X húzásnál is resetel)";
     }
 }
 
@@ -2275,11 +2280,15 @@ function doPull(count) {
                 };
                 const res = addOrUpgradeEquipFromPull(eq);
                 createdSet.push(res.equip);
-            });
-            createdSet.forEach(eq => {
-                if (!maugliHero.equip[eq.slot]) {
-                    maugliHero.equip[eq.slot] = eq;
-                }
+                maugliHero.equip[item.slot] = {
+                    uid: "eq_" + Math.random().toString(36).substr(2, 9),
+                    slot: item.slot,
+                    rarity: "X",
+                    stars: res.equip.stars || 0,
+                    limited: true,
+                    name: item.name,
+                    level: 1
+                };
             });
             state.ownedHeroes.push(maugliHero);
             cards.push(`<div class="pull-reveal-item" ${delayStyle}>${renderHeroCardHTML(maugliHero, false)}</div>`);
@@ -4049,7 +4058,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=24");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=25");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
