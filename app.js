@@ -3526,7 +3526,13 @@ setInterval(() => {
         db[currentUserEmail].lastActive = Date.now();
         localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
     }
-    const lbModal// ==========================================================
+    const lbModal = document.getElementById("leaderboard-modal");
+    if (lbModal && !lbModal.classList.contains("hidden")) {
+        renderLeaderboardModal();
+    }
+}, 5000);
+
+// ==========================================================
 // SUPABASE ÉLŐ MULTIPLAYER, AJÁNDÉKDOBOZ & ADATBÁZIS-TÖRLÉS
 // ==========================================================
 
