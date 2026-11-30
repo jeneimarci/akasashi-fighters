@@ -2615,39 +2615,7 @@ function getMergedPlayersMap() {
     const merged = {};
     const myMail = normalizeEmail(currentUserEmail);
 
-    // 1. Ha a Supabase-hez kapcsolódunk, a Supabase tábla a kizárólagos forrás a többi játékosra!
-    // Régi localStorage-ban ragadt törölt fiókok (pl. Levi Kemény, Csorba Máté) SOHA nem kerülnek vissza a ranglistára.
-    if (hasRealSupabaseKey()) {
-        Object.values(supabaseRemotePlayers || {}).forEach(rem => {
-            if (!rem || !rem.email) return;
-            const mail = normalizeEmail(rem.email);
-            if (deletedSet.has(mail)) return;
-            const remSt = (rem.state && typeof rem.state === "object") ? rem.state : {};
-            if (remSt._deleted === true) return;
-            merged[mail] = {
-                email: mail,
-                username: rem.username || remSt.playerName || mail.split("@")[0],
-                online: !!rem.online,
-                lastActive: Number(rem.lastActive || 0),
-                state: remSt
-            };
-        });
-
-        // A saját aktuálisan belépett fiókunk mindig szerepeljen (akkor is, ha az első pull még folyamatban van)
-        if (myMail && !deletedSet.has(myMail)) {
-            const myAcc = db[myMail];
-            merged[myMail] = {
-                email: myMail,
-                username: (state && state.playerName) || (myAcc && myAcc.username) || myMail.split("@")[0],
-                online: true,
-                lastActive: Date.now(),
-                state: state || (myAcc && myAcc.state) || {}
-            };
-        }
-        return merged;
-    }
-
-    // Offline / Supabase nélküli tartalék mód
+    // 1. Először betöltjük a helyi db-ben lévő fiókokat (ha még nem futott le az első Supabase pull, vagy ugyanazon a böngészőn vannak)
     Object.values(db).forEach(acc => {
         if (!acc || !acc.email) return;
         const mail = normalizeEmail(acc.email);
@@ -2660,6 +2628,30 @@ function getMergedPlayersMap() {
             state: acc.state || {}
         };
     });
+
+    // 2. Felülírjuk és kiegészítjük a Supabase-ből érkező élő online/offline játékosokkal!
+    Object.values(supabaseRemotePlayers || {}).forEach(rem => {
+        if (!rem || !rem.email) return;
+        const mail = normalizeEmail(rem.email);
+        if (deletedSet.has(mail)) return;
+        const existing = merged[mail];
+        const remSt = (rem.state && typeof rem.state === "object") ? rem.state : (existing ? existing.state : {});
+        if (remSt && remSt._deleted === true) return;
+        merged[mail] = {
+            email: mail,
+            username: rem.username || (existing && existing.username) || mail.split("@")[0],
+            online: !!rem.online,
+            lastActive: Math.max(Number(rem.lastActive || 0), existing ? Number(existing.lastActive || 0) : 0),
+            state: remSt
+        };
+    });
+
+    if (myMail && merged[myMail]) {
+        merged[myMail].online = true;
+        merged[myMail].lastActive = Date.now();
+        merged[myMail].state = state || merged[myMail].state;
+    }
+
     return merged;
 }
 
@@ -3441,6 +3433,80 @@ async function adminPurgeStaleLocalAccounts() {
 }
 
 
+
+function buildFreshStarterOnlyState(playerName) {
+    const fresh = createDefaultState(playerName || "Játékos");
+    const starterIds = [26, 38, 14, 39, 27];
+    fresh.ownedHeroes = [];
+    fresh.team = [null, null, null, null, null];
+    starterIds.forEach((id, idx) => {
+        const hero = createHeroInstance(id);
+        if (hero) {
+            const stats = getHeroStats(hero);
+            hero.maxHp = stats.maxHp;
+            hero.currentHp = stats.maxHp;
+            fresh.ownedHeroes.push(hero);
+            fresh.team[idx] = hero.uid;
+        }
+    });
+    if (fresh.ownedHeroes[0]) {
+        fresh.selectedUpgradeHeroUid = fresh.ownedHeroes[0].uid;
+    }
+    fresh.gold = 0;
+    fresh.soulStones = 0;
+    fresh.summonStones = 0;
+    fresh.anver = 0;
+    fresh.greenAnvil = 0;
+    return fresh;
+}
+
+function adminFullResetTargetAccount() {
+    if (!isStrictOwnerAdminSession()) {
+        return alert("Ehhez a művelethez csak a jenmarci07@gmail.com adminisztrátor fér hozzá!");
+    }
+    const targetSelect = document.getElementById("admin-target-email");
+    const targetEmail = normalizeEmail(targetSelect ? targetSelect.value : "");
+    if (!targetEmail) return;
+
+    const merged = getMergedPlayersMap();
+    const targetInfo = merged[targetEmail];
+    const displayName = (targetInfo && targetInfo.username) ? `${targetInfo.username} (${targetEmail})` : targetEmail;
+
+    if (!confirm(`Biztosan TELJESEN lenullázod ezt a játékost?\n\n${displayName}\n\nMinden pénze, valutája, felszerelése, haladása és extra karaktere törlődik, és csak az 5 alap karakter marad meg!`)) {
+        return;
+    }
+
+    const res = applyAdminMutationToTarget(targetEmail, (st, acc) => {
+        const keepName = st.playerName || (acc && acc.username) || "Játékos";
+        const keepIssued = Array.isArray(st.issuedPromoCodes) ? [...st.issuedPromoCodes] : [];
+        const keepUsed = Array.isArray(st.usedPromoCodes) ? [...st.usedPromoCodes] : [];
+        const fresh = buildFreshStarterOnlyState(keepName);
+        fresh.issuedPromoCodes = keepIssued;
+        fresh.usedPromoCodes = keepUsed;
+
+        // Töröljük a régi kulcsokat és másoljuk át a tiszta alap állapotot
+        Object.keys(st).forEach(k => { delete st[k]; });
+        Object.assign(st, fresh);
+
+        if (acc) {
+            acc.pendingGifts = [];
+        }
+        if (st === state) {
+            spawnEnemies();
+            renderHeroesTab();
+            renderTeamTab();
+            renderBattleArena();
+            updateHUD();
+        }
+    });
+
+    if (res) {
+        const msg = `💥 Teljes fiók nullázva -> ${res.acc.username}! (Minden pénz/karakter elvéve, csak az 5 alap karakter maradt meg)`;
+        showAdminSentConfirmation(msg);
+    }
+}
+
+
 function adminResetCurrencies(keysToReset, labelText) {
     if (!isStrictOwnerAdminSession()) return;
     const targetEmail = document.getElementById("admin-target-email").value;
@@ -3493,10 +3559,13 @@ function syncOwnStateFromStoredIfExternal(extState) {
     });
 
     state = {
-        ...state,
+        ...createDefaultState(extState.playerName || state.playerName),
         ...extState,
-        pity: { ...(state.pity || {}), ...(extState.pity || {}) },
-        quests: { ...(state.quests || {}), ...(extState.quests || {}) }
+        ownedHeroes: Array.isArray(extState.ownedHeroes) ? extState.ownedHeroes : [],
+        team: Array.isArray(extState.team) ? extState.team : [null, null, null, null, null],
+        inventoryEquip: Array.isArray(extState.inventoryEquip) ? extState.inventoryEquip : [],
+        pity: { ...(extState.pity || {}) },
+        quests: { ...(extState.quests || {}) }
     };
 
     (state.ownedHeroes || []).forEach(h => {
@@ -3847,11 +3916,16 @@ async function pullPlayersFromSupabase() {
             const mail = normalizeEmail(r.email);
             if (!mail) return;
             const p = (r.payload && typeof r.payload === "object") ? r.payload : {};
-            if (p.deleted === true || deletedSet.has(mail)) {
+            if (p.deleted === true) {
+                deletedSet.add(mail);
                 if (db[mail]) {
                     delete db[mail];
                 }
                 return;
+            }
+            // Ha a fiók aktívan szerepel az adatbázisban, biztosan ne legyen blokkolva helyileg
+            if (deletedSet.has(mail)) {
+                deletedSet.delete(mail);
             }
             const remoteSt = (p.state && typeof p.state === "object") ? p.state : null;
             const lastAct = Number(r.last_active || 0);

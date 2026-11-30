@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Akasashi Fighters (v8)</title>
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body class="locked-auth">
     <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
@@ -504,6 +504,9 @@
                     <button class="primary-btn" style="background:linear-gradient(135deg,#c0392b,#e74c3c);" onclick="adminResetCurrencies(['gold', 'soulStones', 'anver', 'greenAnvil', 'summonStones'], 'ÖSSZES currency')">
                         🧹 ÖSSZES Currency Nullázása
                     </button>
+                    <button class="primary-btn" style="background:linear-gradient(135deg,#8e0000,#d32f2f); border:1px solid #ff8a80;" onclick="adminFullResetTargetAccount()">
+                        💥 TELJES FIÓK NULLÁZÁSA (Csak alap karakterek)
+                    </button>
                 </div>
                 <div style="margin-top:10px; display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
                     <button class="primary-btn" style="background:linear-gradient(135deg,#7f0000,#b71c1c); border:1px solid #ff5252;" onclick="adminHardDeleteTargetAccount()">
@@ -540,7 +543,7 @@
         </div>
     </div>
 
-    <script src="data.js?v=15"></script>
-    <script src="app.js?v=15"></script>
+    <script src="data.js?v=16"></script>
+    <script src="app.js?v=16"></script>
 </body>
 </html>
