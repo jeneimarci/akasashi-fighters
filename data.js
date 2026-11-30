@@ -81,6 +81,14 @@ const SIGMA_ALTER_FULL_SET = [
     { slot: "boots", name: "Szigma Sötét Léptek Csizma", rarity: "X", limited: true }
 ];
 
+const NGUYEN_MAUGLI_FULL_SET = [
+    { slot: "weapon", name: "Dzsángó Sárkány Penge", rarity: "X", limited: true },
+    { slot: "helmet", name: "Kínai Kúpkalap & Korona", rarity: "X", limited: true },
+    { slot: "armor", name: "Dzsángó Selyem & Páncél Köpeny", rarity: "X", limited: true },
+    { slot: "pants", name: "Dzsángó Dzsungel Nadrág", rarity: "X", limited: true },
+    { slot: "boots", name: "Dzsángó Széljáró Csizma", rarity: "X", limited: true }
+];
+
 const FULL_SSR_SET_TEMPLATE = [
     { slot: "weapon", name: "Isteni Karmazsin Kard", rarity: "SSR" },
     { slot: "helmet", name: "Isteni Sárkánykorona", rarity: "SSR" },

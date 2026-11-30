@@ -2262,9 +2262,41 @@ function doPull(count) {
         } else if (b === "maugli_banner" && rarity === "X") {
             state.pity["maugli_banner"] = 0;
             const maugliHero = createHeroInstance(53);
+            const createdSet = [];
+            NGUYEN_MAUGLI_FULL_SET.forEach(item => {
+                const eq = {
+                    uid: "eq_" + Math.random().toString(36).substr(2, 9),
+                    slot: item.slot,
+                    rarity: "X",
+                    stars: 0,
+                    limited: true,
+                    name: item.name,
+                    level: 1
+                };
+                const res = addOrUpgradeEquipFromPull(eq);
+                createdSet.push(res.equip);
+            });
+            createdSet.forEach(eq => {
+                if (!maugliHero.equip[eq.slot]) {
+                    maugliHero.equip[eq.slot] = eq;
+                }
+            });
             state.ownedHeroes.push(maugliHero);
             cards.push(`<div class="pull-reveal-item" ${delayStyle}>${renderHeroCardHTML(maugliHero, false)}</div>`);
-            logBattle("🏮 Megkaptad az [X] Nguyen Dzsángó Maugli karaktert! Pity nullázva.");
+            createdSet.forEach((eq, idx) => {
+                const slotObj = EQUIP_SLOTS.find(s => s.key === eq.slot);
+                const eqStars = "★".repeat(eq.stars || 0);
+                cards.push(`
+                    <div class="equip-box pull-reveal-item" style="animation-delay: ${(i + idx + 1) * 0.05}s; border:2px solid var(--rarity-X)">
+                        <span class="card-badge-rarity">X</span>
+                        <div style="font-size:28px; margin:12px 0;">${slotObj ? slotObj.icon : "⚔️"}</div>
+                        <strong>${eq.name}</strong>
+                        <div class="equip-stars-row">${eqStars || "☆"} (${eq.stars || 0}/5★)</div>
+                        <p style="font-size:11px; color:#f4a261;">Nguyen Dzsángó Maugli X Szett</p>
+                    </div>
+                `);
+            });
+            logBattle("🏮 Megkaptad az [X] Nguyen Dzsángó Maugli karaktert és a teljes 5 részes saját X felszerelésszettjét! Pity nullázva.");
             playMaugliPullSound();
         } else if (b === "hero" || b === "limited_hero" || b === "sigma_bundle" || b === "maugli_banner") {
             let tpl;
@@ -4017,7 +4049,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=23");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=24");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
