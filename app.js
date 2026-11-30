@@ -2607,10 +2607,47 @@ function formatLastSeenAgo(lastActiveTs) {
     return remHours > 0 ? `${diffDays} napja és ${remHours} órája` : `${diffDays} napja`;
 }
 
+let supabaseHasSyncedOnce = false;
+
 function getMergedPlayersMap() {
     const db = getAccountsDB();
     const deletedSet = getDeletedAccountsSet();
     const merged = {};
+    const myMail = normalizeEmail(currentUserEmail);
+
+    // 1. Ha a Supabase-hez kapcsolódunk, a Supabase tábla a kizárólagos forrás a többi játékosra!
+    // Régi localStorage-ban ragadt törölt fiókok (pl. Levi Kemény, Csorba Máté) SOHA nem kerülnek vissza a ranglistára.
+    if (hasRealSupabaseKey()) {
+        Object.values(supabaseRemotePlayers || {}).forEach(rem => {
+            if (!rem || !rem.email) return;
+            const mail = normalizeEmail(rem.email);
+            if (deletedSet.has(mail)) return;
+            const remSt = (rem.state && typeof rem.state === "object") ? rem.state : {};
+            if (remSt._deleted === true) return;
+            merged[mail] = {
+                email: mail,
+                username: rem.username || remSt.playerName || mail.split("@")[0],
+                online: !!rem.online,
+                lastActive: Number(rem.lastActive || 0),
+                state: remSt
+            };
+        });
+
+        // A saját aktuálisan belépett fiókunk mindig szerepeljen (akkor is, ha az első pull még folyamatban van)
+        if (myMail && !deletedSet.has(myMail)) {
+            const myAcc = db[myMail];
+            merged[myMail] = {
+                email: myMail,
+                username: (state && state.playerName) || (myAcc && myAcc.username) || myMail.split("@")[0],
+                online: true,
+                lastActive: Date.now(),
+                state: state || (myAcc && myAcc.state) || {}
+            };
+        }
+        return merged;
+    }
+
+    // Offline / Supabase nélküli tartalék mód
     Object.values(db).forEach(acc => {
         if (!acc || !acc.email) return;
         const mail = normalizeEmail(acc.email);
@@ -2621,20 +2658,6 @@ function getMergedPlayersMap() {
             online: !!acc.online && (Date.now() - (acc.lastActive || 0) < 1000 * 90),
             lastActive: Number(acc.lastActive || 0),
             state: acc.state || {}
-        };
-    });
-    Object.values(supabaseRemotePlayers || {}).forEach(rem => {
-        if (!rem || !rem.email) return;
-        const mail = normalizeEmail(rem.email);
-        if (deletedSet.has(mail)) return;
-        const existing = merged[mail];
-        const remSt = (rem.state && typeof rem.state === "object") ? rem.state : (existing ? existing.state : {});
-        merged[mail] = {
-            email: mail,
-            username: rem.username || (existing && existing.username) || mail.split("@")[0],
-            online: !!rem.online,
-            lastActive: Math.max(Number(rem.lastActive || 0), existing ? Number(existing.lastActive || 0) : 0),
-            state: remSt
         };
     });
     return merged;
@@ -3340,6 +3363,84 @@ function adminResetStageProgress() {
     }
 }
 
+
+async function adminHardDeleteTargetAccount() {
+    if (!isStrictOwnerAdminSession()) {
+        return alert("Ehhez a művelethez csak a jenmarci07@gmail.com adminisztrátor fér hozzá!");
+    }
+    const targetSelect = document.getElementById("admin-target-email");
+    const targetEmail = normalizeEmail(targetSelect ? targetSelect.value : "");
+    if (!targetEmail) return;
+    if (targetEmail === normalizeEmail(currentUserEmail)) {
+        return alert("A saját admin fiókodat (jenmarci07@gmail.com) innen nem törölheted!");
+    }
+
+    const merged = getMergedPlayersMap();
+    const targetInfo = merged[targetEmail];
+    const displayName = (targetInfo && targetInfo.username) ? `${targetInfo.username} (${targetEmail})` : targetEmail;
+
+    if (!confirm(`Biztosan VÉGLEGESEN törlöd ezt a fiókot az adatbázisból és a ranglistáról?\n\n${displayName}\n\nEz a művelet nem vonható vissza!`)) {
+        return;
+    }
+
+    const db = getAccountsDB();
+    Object.keys(db).forEach(k => {
+        if (normalizeEmail(k) === targetEmail) {
+            delete db[k];
+        }
+    });
+    saveAccountsDB(db);
+
+    await markAccountDeletedLocallyAndRemote(targetEmail);
+    await pullPlayersFromSupabase();
+    updateHUD();
+    renderLeaderboardModal();
+
+    if (targetSelect) {
+        const freshMerged = getMergedPlayersMap();
+        targetSelect.innerHTML = Object.values(freshMerged).map(acc => {
+            const isMe = normalizeEmail(acc.email) === normalizeEmail(currentUserEmail);
+            const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
+            return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
+        }).join("");
+        if (currentUserEmail) targetSelect.value = normalizeEmail(currentUserEmail);
+    }
+
+    const msg = `🗑️ Fiók véglegesen törölve az adatbázisból és a ranglistáról: ${displayName}`;
+    showAdminSentConfirmation(msg);
+}
+
+async function adminPurgeStaleLocalAccounts() {
+    if (!isStrictOwnerAdminSession()) return;
+    supabaseRemotePlayers = {};
+    supabaseHasSyncedOnce = false;
+    await pullPlayersFromSupabase();
+    const db = getAccountsDB();
+    const activeEmails = new Set(Object.keys(supabaseRemotePlayers || {}));
+    const myMail = normalizeEmail(currentUserEmail);
+    Object.keys(db).forEach(k => {
+        const norm = normalizeEmail(k);
+        if (norm !== myMail && !activeEmails.has(norm)) {
+            delete db[k];
+        }
+    });
+    saveAccountsDB(db);
+    updateHUD();
+    renderLeaderboardModal();
+    const targetSelect = document.getElementById("admin-target-email");
+    if (targetSelect) {
+        const freshMerged = getMergedPlayersMap();
+        targetSelect.innerHTML = Object.values(freshMerged).map(acc => {
+            const isMe = normalizeEmail(acc.email) === myMail;
+            const statusTag = (isMe || acc.online) ? " [ONLINE]" : " [OFFLINE]";
+            return `<option value="${acc.email}">${acc.username} (${acc.email})${statusTag}${isMe ? " [SAJÁT FIÓK]" : ""}</option>`;
+        }).join("");
+        if (myMail) targetSelect.value = myMail;
+    }
+    showAdminSentConfirmation("🔄 Ranglista és helyi gyorsítótár sikeresen szinkronizálva az adatbázissal!");
+}
+
+
 function adminResetCurrencies(keysToReset, labelText) {
     if (!isStrictOwnerAdminSession()) return;
     const targetEmail = document.getElementById("admin-target-email").value;
@@ -3806,10 +3907,20 @@ async function pullPlayersFromSupabase() {
             }
         });
 
-        // Ha egy másik játékos törölte a fiókját az adatbázisból (már nincs a Supabase rows-ban),
-        // töröljük a helyi cache-ből (`db`) is, hogy a többi játékos ranglistájáról és az admin listából is azonnal eltűnjön!
-        let remoteListChanged = false;
+        // A Supabase adatbázis a hiteles lista: minden olyan régi helyi fiókot törlünk a localStorage-ból,
+        // ami már nincs benne az adatbázisban (pl. adatbázisból törölt fiókok)!
+        const prevRemoteKeys = Object.keys(supabaseRemotePlayers || {});
         const activeRemoteEmails = new Set(Object.keys(remoteMap));
+        let remoteListChanged = !supabaseHasSyncedOnce || (prevRemoteKeys.length !== activeRemoteEmails.size);
+        if (!remoteListChanged) {
+            for (const k of prevRemoteKeys) {
+                if (!activeRemoteEmails.has(k)) {
+                    remoteListChanged = true;
+                    break;
+                }
+            }
+        }
+
         Object.keys(db).forEach(localMail => {
             const normLocal = normalizeEmail(localMail);
             if (!normLocal) return;
@@ -3823,6 +3934,7 @@ async function pullPlayersFromSupabase() {
         saveDeletedAccountsSet(deletedSet);
 
         supabaseRemotePlayers = remoteMap;
+        supabaseHasSyncedOnce = true;
         saveAccountsDB(db);
 
         if (remoteListChanged) {

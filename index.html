@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Akasashi Fighters (v8)</title>
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body class="locked-auth">
     <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
@@ -505,6 +505,14 @@
                         🧹 ÖSSZES Currency Nullázása
                     </button>
                 </div>
+                <div style="margin-top:10px; display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
+                    <button class="primary-btn" style="background:linear-gradient(135deg,#7f0000,#b71c1c); border:1px solid #ff5252;" onclick="adminHardDeleteTargetAccount()">
+                        🗑️ Kiválasztott Fiók Végleges Törlése (Adatbázis + Ranglista)
+                    </button>
+                    <button class="ghost-btn" style="margin-top:0; border-color:#72efdd; color:#a8f9ef;" onclick="adminPurgeStaleLocalAccounts()">
+                        🔄 Ranglista & Helyi Cache Azonnali Szinkronizálása
+                    </button>
+                </div>
             </div>
 
             <p id="admin-panel-feedback" style="font-size:12px; color:#38ef7d; font-weight:700; margin-top:10px; min-height:18px;"></p>
@@ -532,7 +540,7 @@
         </div>
     </div>
 
-    <script src="data.js?v=14"></script>
-    <script src="app.js?v=14"></script>
+    <script src="data.js?v=15"></script>
+    <script src="app.js?v=15"></script>
 </body>
 </html>
