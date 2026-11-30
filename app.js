@@ -2128,6 +2128,16 @@ function updateGachaUI() {
 
     const maxPity = (isSigma || isMaugliBanner) ? 150 : isLimited ? 100 : 80;
     const curPity = state.pity[b] || 0;
+    const pityLabelEl = document.getElementById("pity-label");
+    if (pityLabelEl) {
+        if (isMaugliBanner) {
+            pityLabelEl.textContent = "Garantált X Pity (Nguyen + 5X Szett)";
+        } else if (isSigma) {
+            pityLabelEl.textContent = "Garantált X Pity (Sigma Alter + 5X Szett)";
+        } else {
+            pityLabelEl.textContent = "Garantált SSR Pity";
+        }
+    }
     document.getElementById("pity-count").textContent = curPity;
     document.getElementById("pity-max").textContent = maxPity;
     document.getElementById("pity-fill").style.width = `${(curPity / maxPity) * 100}%`;
@@ -2159,10 +2169,10 @@ function updateGachaUI() {
         document.getElementById("banner-desc").textContent = "Kizárólag 150. húzásnál jön ki FIXEN! Ekkor EGYBEN kapod meg Sigma Alter karaktert és mind az 5 Szigma SSR felszerelést!";
         document.getElementById("odds-caption").textContent = "Sigma Alter Banner: Csak 150. húzásnál FIX (Karakter + Kard + Sisak + Mellvért + Nadrág + Cipő egyben)!";
     } else if (b === "maugli_banner") {
-        document.getElementById("banner-tag").textContent = "KÜLÖN X BANNER • 150 PITY (KARAKTER + SAJÁT X SZETT)";
-        document.getElementById("banner-title").textContent = "🏮 Nguyen Dzsángó Maugli + Saját Teljes X Szett";
-        document.getElementById("banner-desc").textContent = "150. húzásnál FIX [X] Nguyen Dzsángó Maugli + az 5 részes saját X felszerelésszettje egyben! Ha előbb kihúzod, a pity azonnal nullázódik.";
-        document.getElementById("odds-caption").textContent = "Nguyen Dzsángó Maugli Banner: Fix [X] Maugli + teljes saját X szett (korai X húzásnál is resetel)";
+        document.getElementById("banner-tag").textContent = "KÜLÖN X BANNER • 150 PITY = FIX X (NGUYEN + SAJÁT 5X SZETT)";
+        document.getElementById("banner-title").textContent = "🏮 Nguyen Dzsángó Maugli + Saját Teljes X Felszerelésszett";
+        document.getElementById("banner-desc").textContent = "150. húzásnál FIX [X] Nguyen Dzsángó Maugli + az 5 részes saját X felszerelésszettje (nem Sigma Alter!). Ha előbb kihúzod, a pity nullázódik.";
+        document.getElementById("odds-caption").textContent = "150. húzásnál FIX [X] Nguyen Dzsángó Maugli + teljes saját 5 részes X szett (korai X húzásnál is resetel)";
     }
 }
 
@@ -2296,12 +2306,12 @@ function doPull(count) {
                 const slotObj = EQUIP_SLOTS.find(s => s.key === eq.slot);
                 const eqStars = "★".repeat(eq.stars || 0);
                 cards.push(`
-                    <div class="equip-box pull-reveal-item" style="animation-delay: ${(i + idx + 1) * 0.05}s; border:2px solid var(--rarity-X)">
+                    <div class="equip-box pull-reveal-item" style="animation-delay: ${(i + idx + 1) * 0.05}s; border:2px solid var(--rarity-X); background: linear-gradient(155deg, rgba(64, 34, 18, 0.95), rgba(22, 14, 28, 0.98));">
                         <span class="card-badge-rarity">X</span>
                         <div style="font-size:28px; margin:12px 0;">${slotObj ? slotObj.icon : "⚔️"}</div>
                         <strong>${eq.name}</strong>
                         <div class="equip-stars-row">${eqStars || "☆"} (${eq.stars || 0}/5★)</div>
-                        <p style="font-size:11px; color:#f4a261;">Nguyen Dzsángó Maugli X Szett</p>
+                        <p style="font-size:11px; color:#f4a261; font-weight:700;">Nguyen Dzsángó Maugli X Szett</p>
                     </div>
                 `);
             });
@@ -4058,7 +4068,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=25");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=26");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
