@@ -2201,7 +2201,7 @@ function rollRarity(bannerType) {
 
 function doPull(count) {
     const b = state.currentBanner;
-    const useGreen = b === "limited_hero" || b === "sigma_bundle";
+    const useGreen = b === "limited_hero" || b === "sigma_bundle" || b === "maugli_banner";
 
     if (useGreen) {
         if (state.greenAnvil < count) return openModal("shop-modal");
@@ -4017,7 +4017,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=22");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=23");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
