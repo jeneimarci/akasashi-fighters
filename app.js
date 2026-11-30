@@ -261,8 +261,11 @@ function loginSuccess(email) {
     document.body.classList.remove("locked-auth");
     document.getElementById("auth-gate").classList.add("hidden");
     startSessionSystems();
-    pushPlayerProfileToSupabase(true);
-    pullPlayersFromSupabase();
+    (async () => {
+        await pullPlayersFromSupabase();
+        await pushPlayerProfileToSupabase(true);
+        presentNextGiftBoxIfAny();
+    })();
 }
 
 function logoutUser() {
@@ -3767,38 +3770,59 @@ async function pushPlayerProfileToSupabase(forceOnline = true) {
 
 async function pushTargetPlayerProfileToSupabase(targetEmail, targetAcc, targetState, forceOnline = true) {
     const mail = normalizeEmail(targetEmail);
-    if (!hasRealSupabaseKey() || !mail || !targetState) return;
+    if (!hasRealSupabaseKey() || !mail || !targetState) return false;
     try {
         if (!targetState._remoteSyncTs) {
-            targetState._remoteSyncTs = Date.now();
+            targetState._remoteSyncTs = Date.now() + 10;
         }
         const pendingList = (targetAcc && Array.isArray(targetAcc.pendingGifts))
             ? targetAcc.pendingGifts
             : (Array.isArray(targetState.pendingGifts) ? targetState.pendingGifts : []);
+        targetState.pendingGifts = [...pendingList];
+
+        const payloadObj = {
+            password: (targetAcc && targetAcc.password) || "",
+            isAdmin: isAdminAccount(mail),
+            pendingGifts: pendingList,
+            state: targetState
+        };
+
         const row = {
             email: mail,
             username: targetState.playerName || (targetAcc && targetAcc.username) || mail.split("@")[0],
             is_online: targetAcc ? !!targetAcc.online : !!forceOnline,
             last_active: Date.now(),
             updated_at: new Date().toISOString(),
-            payload: {
-                password: (targetAcc && targetAcc.password) || "",
-                isAdmin: isAdminAccount(mail),
-                pendingGifts: pendingList,
-                state: targetState
-            }
+            payload: payloadObj
         };
+
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=email`, {
             method: "POST",
             headers: getSupabaseHeaders(),
             body: JSON.stringify(row)
         });
+
+        // Biztonsági PATCH is a célsorra, hogy a payload / pendingGifts biztosan frissüljön
+        await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(mail)}`, {
+            method: "PATCH",
+            headers: getSupabaseHeaders(),
+            body: JSON.stringify({
+                username: row.username,
+                last_active: row.last_active,
+                updated_at: row.updated_at,
+                payload: payloadObj
+            })
+        });
+
         if (!res.ok) {
             const errTxt = await res.text();
             console.error("Supabase target push hiba:", res.status, errTxt);
+            return false;
         }
+        return true;
     } catch (e) {
         console.error("Supabase target push kivétel:", e);
+        return false;
     }
 }
 
