@@ -147,21 +147,21 @@ function renderLimitedOffersModal() {
         const ownedSkin = state.unlockedSkins.includes(off.skinId);
         const r = off.rewards;
         return `
-            <div class="shop-card" style="text-align:left; padding:20px; min-height:220px; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
-                <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                        <strong style="font-size:17px; color:#ffd166;">${off.title}</strong>
-                        <span style="font-size:16px; font-weight:900; color:#38ef7d;">$${off.priceUsd} USD</span>
-                    </div>
-                    <div style="font-size:13px; color:#f3e8ff; margin-top:10px;">👗 Skin: <strong>${off.skinName}</strong></div>
-                    <div style="font-size:12px; color:#7dd3fc; margin-top:4px; font-weight:700;">⚡ ${off.statText}</div>
-                    <div style="font-size:12px; color:#d8b4fe; margin-top:8px; line-height:1.45;">🎁 +${r.greenAnvil} Zöld Anver, +${r.anver} Lila Anver, +${r.soulStones} Lélekkő, +${r.gold.toLocaleString("hu-HU")} Gold</div>
+            <div class="limited-offer-card">
+                <div class="limited-offer-top">
+                    <strong class="limited-offer-title">${off.title}</strong>
+                    <span class="limited-offer-price">$${off.priceUsd} USD</span>
                 </div>
-                <div style="margin-top:6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                    <button class="primary-btn" style="padding:10px 16px; font-size:13px;" onclick="buyLimitedCharacterOffer('${off.id}')">
+                <div class="limited-offer-body">
+                    <div class="limited-offer-skin">👗 Skin: <strong>${off.skinName}</strong></div>
+                    <div class="limited-offer-stats">⚡ ${off.statText}</div>
+                    <div class="limited-offer-rewards">🎁 +${r.greenAnvil} Zöld Anver • +${r.anver} Lila Anver • +${r.soulStones} Lélekkő • +${r.gold.toLocaleString("hu-HU")} Gold</div>
+                </div>
+                <div class="limited-offer-actions">
+                    <button class="primary-btn limited-offer-buy-btn" onclick="buyLimitedCharacterOffer('${off.id}')">
                         ${ownedSkin ? "Újravásárlás ($30 PayPal)" : "Megvásárlás PayPalon ($30)"}
                     </button>
-                    ${ownedSkin ? `<span style="font-size:12px; color:#38ef7d; font-weight:700;">✔ Skin feloldva</span>` : ""}
+                    ${ownedSkin ? `<span class="limited-offer-owned">✔ Skin feloldva</span>` : ""}
                 </div>
             </div>
         `;
@@ -4252,7 +4252,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=30");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=31");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}

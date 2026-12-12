@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Akasashi Fighters</title>
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body class="locked-auth">
     <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
@@ -111,7 +111,6 @@
         <button class="ribbon-btn" onclick="downloadAndroidApk()"><span>🤖</span> APK Letöltés</button>
         <button class="ribbon-btn logout-btn" onclick="logoutUser()"><span>🚪</span> Kijelentkezés</button>
         <button class="ribbon-btn logout-btn" onclick="openDeleteAccountModal()"><span>🗑️</span> Profil Törlése</button>
-        <button class="ribbon-btn save-btn" onclick="openLimitedOffersModal()"><span>⏳</span> 48h Offer ($30)</button>
         <button class="ribbon-btn save-btn hidden" id="admin-panel-btn" onclick="openAdminPanelModal()"><span>🛡️</span> Admin Panel</button>
     </div>
 
@@ -263,16 +262,17 @@
         <button class="dock-btn" onclick="switchTab('team', this)"><span class="dock-icon">🛡️</span><span>Csapat</span></button>
         <button class="dock-btn" onclick="switchTab('modes', this)"><span class="dock-icon">🐉</span><span>Bossok</span></button>
         <button class="dock-btn" onclick="switchTab('gacha', this)"><span class="dock-icon">💎</span><span>Idézés</span></button>
+        <button class="sidebar-offer-square-btn" onclick="openLimitedOffersModal()"><span>⏳</span><span>48h Offer</span></button>
     </nav>
 
 
     <!-- 48 ÓRÁS LIMITÁLT PAYPAL ($30) SKIN + VALUTA OFFER ABLAK -->
     <div id="limited-offers-modal" class="modal hidden">
-        <div class="modal-box wide animated-pop" style="max-width: 860px; width: 92vw; padding: 22px;">
-            <h2 style="font-size: 22px;">⏳ 48 Órás Limitált Offerek</h2>
-            <p id="limited-offers-timer" style="font-size:13px; color:#ffd166; font-weight:700; margin:6px 0 16px;">⏳ Hátralévő idő: 48:00:00</p>
-            <div id="limited-offers-list" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:18px;"></div>
-            <button class="ghost-btn" onclick="closeModal('limited-offers-modal')">Bezárás</button>
+        <div class="modal-box wide animated-pop limited-offer-modal-box">
+            <h2 style="font-size: 26px;">⏳ 48 Órás Limitált Offerek</h2>
+            <p id="limited-offers-timer" style="font-size:15px; color:#ffd166; font-weight:800; margin:8px 0 20px;">⏳ Hátralévő idő: 48:00:00</p>
+            <div id="limited-offers-list" class="limited-offers-grid"></div>
+            <button class="ghost-btn" style="margin-top:18px; padding:10px 22px; font-size:14px;" onclick="closeModal('limited-offers-modal')">Bezárás</button>
         </div>
     </div>
 
@@ -553,7 +553,7 @@
         </div>
     </div>
 
-    <script src="data.js?v=30"></script>
-    <script src="app.js?v=30"></script>
+    <script src="data.js?v=31"></script>
+    <script src="app.js?v=31"></script>
 </body>
 </html>
