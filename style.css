@@ -1869,7 +1869,7 @@ html, body {
    V28 TELJES OLDAL-ÁTRENDEZÉS – BAL OLDALSÁVOS ELRENDEZÉS + ÁLLANDÓ HÁTTÉR
    ========================================================================== */
 html, body {
-    background: url('akasashi-bg.jpg?v=28') center center / cover no-repeat fixed !important;
+    background: url('akasashi-bg.jpg?v=29') center center / cover no-repeat fixed !important;
     color: #fff9f0 !important;
 }
 
@@ -2004,4 +2004,30 @@ body {
         padding: 6px !important;
         font-size: 11px !important;
     }
+}
+
+
+/* ==========================================================================
+   V29 FELSŐ VIP SÁV LEVÁGÁS JAVÍTÁS + 48H OFFER ABLAK
+   ========================================================================== */
+body {
+    grid-template-rows: 54px 78px 1fr !important;
+}
+
+.top-hud {
+    overflow: visible !important;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+    min-height: 70px !important;
+}
+
+.avatar-box {
+    overflow: visible !important;
+    padding-top: 4px !important;
+    padding-bottom: 8px !important;
+}
+
+.vip-tag {
+    bottom: -4px !important;
+    z-index: 20 !important;
 }

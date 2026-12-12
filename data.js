@@ -152,12 +152,19 @@ function buildVipLevelsUpTo100() {
 const VIP_LEVELS = buildVipLevelsUpTo100();
 
 // 5 KÜLÖNLEGES BOSS — BALANSZOLT JUTALMAKKAL
+const SPECIAL_BOSS_MILESTONES = {
+    50:  { gold: 12000, soul: 35,  anver: 2, green: 0 },
+    100: { gold: 28000, soul: 70,  anver: 4, green: 1 },
+    150: { gold: 60000, soul: 120, anver: 6, green: 2 },
+    200: { gold: 120000, soul: 200, anver: 10, green: 3 }
+};
+
 const SPECIAL_BOSSES = [
-    { id: "sb1", name: "1. Ignivoros, a Hamvas Sárkányúr", recPower: 3500, hpMult: 5.5, atkMult: 1.4, rewardAnver: 1, rewardGold: 900, rewardSoul: 30 },
-    { id: "sb2", name: "2. Thalassor, a Mélytengeri Léviatán", recPower: 9000, hpMult: 9.0, atkMult: 2.1, rewardAnver: 1, rewardGold: 1600, rewardSoul: 55 },
-    { id: "sb3", name: "3. Malakor, a Hamis Arkangyal", recPower: 20000, hpMult: 15.0, atkMult: 3.0, rewardAnver: 2, rewardGold: 2800, rewardSoul: 90 },
-    { id: "sb4", name: "4. Skollheim, a Végzet Farkasvezére", recPower: 45000, hpMult: 24.0, atkMult: 4.2, rewardAnver: 2, rewardGold: 4500, rewardSoul: 140 },
-    { id: "sb5", name: "5. Chronosar, az Örök Sárkányistenség", recPower: 95000, hpMult: 38.0, atkMult: 6.0, rewardAnver: 3, rewardGold: 7500, rewardSoul: 220 }
+    { id: "sb1", name: "1. Ignivoros, a Hamvas Sárkányúr", recPower: 140000, hpMult: 18.0, atkMult: 4.5, rewardAnver: 1, rewardGold: 1400, rewardSoul: 35 },
+    { id: "sb2", name: "2. Thalassor, a Mélytengeri Léviatán", recPower: 420000, hpMult: 34.0, atkMult: 7.2, rewardAnver: 1, rewardGold: 2400, rewardSoul: 55 },
+    { id: "sb3", name: "3. Malakor, a Hamis Arkangyal", recPower: 1150000, hpMult: 62.0, atkMult: 11.5, rewardAnver: 2, rewardGold: 4000, rewardSoul: 85 },
+    { id: "sb4", name: "4. Skollheim, a Végzet Farkasvezére", recPower: 4800000, hpMult: 130.0, atkMult: 21.0, rewardAnver: 2, rewardGold: 6800, rewardSoul: 130 },
+    { id: "sb5", name: "5. Chronosar, az Örök Sárkányistenség", recPower: 18500000, hpMult: 260.0, atkMult: 38.0, rewardAnver: 3, rewardGold: 11000, rewardSoul: 190 }
 ];
 
 // BALANSZOLT VIP PONT A CSOMAGOKBAN
@@ -309,7 +316,8 @@ const CHARACTER_SKINS = {
     s_ssr_2: { id: "s_ssr_2", name: "Asztrális Napkitörés Skin", heroId: 2, accent: "#4facfe", hair: "#e0e7ff", atkBonus: 135, hpBonus: 580, powerBonus: 620 },
     s_ssr_3: { id: "s_ssr_3", name: "Éjféli Holdtündér Skin", heroId: 3, accent: "#b565ff", hair: "#9d4edd", atkBonus: 120, hpBonus: 720, powerBonus: 630 },
     s_lim_51: { id: "s_lim_51", name: "Valkűr Aszcendens Skin", heroId: 51, accent: "#4cc9f0", hair: "#5e17eb", atkBonus: 175, hpBonus: 820, powerBonus: 880 },
-    s_lim_52: { id: "s_lim_52", name: "Sigma Abyss Sovereign Skin", heroId: 52, accent: "#c77dff", hair: "#07050c", atkBonus: 210, hpBonus: 950, powerBonus: 1050 }
+    s_lim_52: { id: "s_lim_52", name: "Sigma Abyss Sovereign Skin", heroId: 52, accent: "#c77dff", hair: "#07050c", atkBonus: 480, hpBonus: 2200, powerBonus: 2600 },
+    s_maugli_53: { id: "s_maugli_53", name: "Nguyen Jáde Császár Skin", heroId: 53, accent: "#ffb703", hair: "#110b1c", atkBonus: 480, hpBonus: 2200, powerBonus: 2600 }
 };
 
 const AKASASHI_PASS_LEVELS = (() => {

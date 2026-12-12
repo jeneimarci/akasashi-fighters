@@ -66,6 +66,134 @@ function createDefaultState(playerName = "Játékos") {
 }
 
 let state = createDefaultState();
+
+const MAX_SPECIAL_BOSS_LEVEL = 200;
+
+const LIMITED_30_OFFERS = {
+    sigma_30: {
+        id: "sigma_30",
+        title: "⚡ Sigma Alter Skin Csomag",
+        heroId: 52,
+        heroName: "Sigma Alter",
+        skinId: "s_lim_52",
+        skinName: "Sigma Abyss Sovereign Skin",
+        priceUsd: 30,
+        statText: "+480 ATK • +2 200 HP • +2 600 Power",
+        rewards: { greenAnvil: 10, anver: 25, soulStones: 120, gold: 45000 }
+    },
+    maugli_30: {
+        id: "maugli_30",
+        title: "🏮 Nguyen Dzsángó Maugli Skin Csomag",
+        heroId: 53,
+        heroName: "Nguyen Dzsángó Maugli",
+        skinId: "s_maugli_53",
+        skinName: "Nguyen Jáde Császár Skin",
+        priceUsd: 30,
+        statText: "+480 ATK • +2 200 HP • +2 600 Power",
+        rewards: { greenAnvil: 10, anver: 25, soulStones: 120, gold: 45000 }
+    }
+};
+
+function ensureLimitedOffersTimer() {
+    if (!state.limitedOffersEndTime || Date.now() >= state.limitedOffersEndTime) {
+        state.limitedOffersEndTime = Date.now() + 48 * 60 * 60 * 1000;
+    }
+}
+
+function getSpecialBossEntry(bossId) {
+    state.specialBossProgress = state.specialBossProgress || {};
+    if (!state.specialBossProgress[bossId]) {
+        state.specialBossProgress[bossId] = { level: 1, claimedMilestones: [] };
+    }
+    return state.specialBossProgress[bossId];
+}
+
+function openLimitedOffersModal() {
+    ensureLimitedOffersTimer();
+    renderLimitedOffersModal();
+    openModal("limited-offers-modal");
+}
+
+function renderLimitedOffersModal() {
+    const listEl = document.getElementById("limited-offers-list");
+    if (!listEl) return;
+    ensureLimitedOffersTimer();
+    const remMs = Math.max(0, state.limitedOffersEndTime - Date.now());
+    const h = Math.floor(remMs / 3600000);
+    const m = Math.floor((remMs % 3600000) / 60000);
+    const s = Math.floor((remMs % 60000) / 1000);
+    const timerEl = document.getElementById("limited-offers-timer");
+    if (timerEl) {
+        timerEl.textContent = `⏳ Hátralévő idő: ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+    state.unlockedSkins = state.unlockedSkins || [];
+    state.equippedSkins = state.equippedSkins || {};
+    listEl.innerHTML = Object.values(LIMITED_30_OFFERS).map(off => {
+        const ownedSkin = state.unlockedSkins.includes(off.skinId);
+        const r = off.rewards;
+        return `
+            <div class="shop-card" style="text-align:left; padding:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <strong style="font-size:14px; color:#ffd166;">${off.title}</strong>
+                    <span style="font-size:13px; font-weight:900; color:#38ef7d;">$${off.priceUsd} USD</span>
+                </div>
+                <div style="font-size:12px; color:#e2d1f9; margin-top:4px;">👗 Skin: <strong>${off.skinName}</strong> (${off.statText})</div>
+                <div style="font-size:11px; color:#c4b5fd; margin-top:4px;">🎁 Bónusz: +${r.greenAnvil} Zöld Anver, +${r.anver} Lila Anver, +${r.soulStones} Lélekkő, +${r.gold.toLocaleString("hu-HU")} Gold</div>
+                <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button class="primary-btn" style="padding:7px 14px; font-size:12px;" onclick="buyLimitedCharacterOffer('${off.id}')">
+                        ${ownedSkin ? "Csomag Újravásárlása ($30 PayPal)" : "Megvásárlás PayPalon ($30)"}
+                    </button>
+                    ${ownedSkin ? `<span style="font-size:11px; color:#38ef7d; font-weight:700;">✔ Skin feloldva</span>` : ""}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function buyLimitedCharacterOffer(offerId) {
+    const off = LIMITED_30_OFFERS[offerId];
+    if (!off) return;
+    ensureLimitedOffersTimer();
+    if (Date.now() > state.limitedOffersEndTime) {
+        alert("Ez a 48 órás limitált ajánlat lejárt!");
+        return;
+    }
+    const auth = authorizePaidOrAdminCurrencyGrant({
+        packType: "OFFER30",
+        amount: off.priceUsd,
+        vip: 300,
+        label: `${off.title} ($${off.priceUsd})`,
+        priceLabel: `$${off.priceUsd} PayPal`
+    });
+    if (!auth.allowed) return;
+
+    state.unlockedSkins = state.unlockedSkins || [];
+    if (!state.unlockedSkins.includes(off.skinId)) {
+        state.unlockedSkins.push(off.skinId);
+    }
+    state.equippedSkins = state.equippedSkins || {};
+    state.equippedSkins[off.heroId] = off.skinId;
+
+    state.greenAnvil = (state.greenAnvil || 0) + off.rewards.greenAnvil;
+    state.anver = (state.anver || 0) + off.rewards.anver;
+    state.soulStones = (state.soulStones || 0) + off.rewards.soulStones;
+    state.gold = (state.gold || 0) + off.rewards.gold;
+    addVipPoints(300, true);
+
+    updateHUD();
+    saveGame(false);
+    renderLimitedOffersModal();
+    if (typeof renderHeroesTab === "function") renderHeroesTab();
+    if (typeof renderBattleArena === "function") renderBattleArena();
+    logBattle(`✨ Megvásárolva: ${off.title} (${off.skinName}) + ${off.rewards.greenAnvil} Zöld Anver, ${off.rewards.anver} Lila Anver, ${off.rewards.soulStones} Lélekkő, ${off.rewards.gold.toLocaleString("hu-HU")} Gold!`);
+}
+
+setInterval(() => {
+    const modal = document.getElementById("limited-offers-modal");
+    if (modal && !modal.classList.contains("hidden")) {
+        renderLimitedOffersModal();
+    }
+}, 1000);
 let battleInterval = null;
 let turnIndex = 0;
 
@@ -1135,28 +1263,32 @@ function spawnEnemies() {
     const mode = state.battleMode;
     const isMilestoneBoss = (mode === "campaign" && state.stage % 10 === 0 && state.wave === 3);
 
+    const isAutoTenStageBoss = (mode === "campaign" && state.stage % 10 === 0);
     if (mode === "special_boss" && state.activeSpecialBoss) {
         const sb = state.activeSpecialBoss;
+        const prog = getSpecialBossEntry(sb.id);
+        const bLvl = Math.min(MAX_SPECIAL_BOSS_LEVEL, Math.max(1, prog.level || 1));
+        const lvlScale = 1 + (bLvl - 1) * 0.085 + Math.pow(bLvl, 1.18) * 0.03;
         const tpl = HERO_TEMPLATES[51];
-        const maxHp = Math.round(1800 * sb.hpMult);
+        const maxHp = Math.round(4500 * sb.hpMult * lvlScale);
         state.enemies.push({
             uid: "sboss_" + Date.now(),
             templateId: tpl.id,
-            name: sb.name,
-            rarity: "SSR",
+            name: `${sb.name} [Lv.${bLvl}/${MAX_SPECIAL_BOSS_LEVEL}]`,
+            rarity: "X",
             role: "DPS",
             hair: tpl.hair,
             accent: "#ff1744",
-            level: 99,
+            level: bLvl,
             stars: 10,
-            gearLabel: "Szigma Full Szett",
+            gearLabel: "Boss Szett",
             maxHp,
             currentHp: maxHp,
             shield: 0,
             rage: 0,
-            atk: Math.round(140 * sb.atkMult)
+            atk: Math.round(280 * sb.atkMult * lvlScale)
         });
-    } else if (mode === "boss" || isMilestoneBoss) {
+    } else if (mode === "boss" || isMilestoneBoss || isAutoTenStageBoss) {
         const tpl = HERO_TEMPLATES[state.stage % 10];
         const diffMult = getStageDifficultyMultiplier(state.stage);
         const maxHp = Math.round(620 * diffMult * 2.45);
@@ -1228,13 +1360,16 @@ function spawnEnemies() {
     });
 
     const chap = Math.ceil(state.stage / 10);
+    const sbProg = (mode === "special_boss" && state.activeSpecialBoss) ? getSpecialBossEntry(state.activeSpecialBoss.id) : null;
     document.getElementById("chapter-name").textContent =
         mode === "tower" ? `Démoni Torony - ${state.towerFloor}. Emelet` :
-        mode === "special_boss" ? `Különleges Boss Kihívás` :
-        `${chap}. Fejezet ${state.stage % 10 === 0 ? "(BOSS SZINT!)" : ""}`;
+        mode === "special_boss" && state.activeSpecialBoss ? `${state.activeSpecialBoss.name} • Lv. ${sbProg.level} / ${MAX_SPECIAL_BOSS_LEVEL}` :
+        `${chap}. Fejezet ${state.stage % 10 === 0 ? "• Boss Szint" : ""}`;
 
     document.getElementById("stage-title").textContent =
-        mode === "campaign" ? `Szint ${state.stage} / ${MAX_STAGE} | Hullám ${state.wave}/3 (${state.enemies.length} ellenfél)` : `Különleges Harc`;
+        mode === "campaign" ? `Szint ${state.stage} / ${MAX_STAGE} | Hullám ${state.wave}/3 (${state.enemies.length} ellenfél)` :
+        mode === "special_boss" && sbProg ? `Boss Szint ${sbProg.level} / ${MAX_SPECIAL_BOSS_LEVEL}` :
+        `Különleges Harc`;
 }
 
 function applyDamageToUnit(unit, rawDmg, color = "#ff5252", prefix = "-") {
@@ -1382,13 +1517,33 @@ function handleBattleVictory() {
 
     if (mode === "special_boss" && state.activeSpecialBoss) {
         const sb = state.activeSpecialBoss;
-        const bossGold = Math.round(sb.rewardGold + lvlScale * 25);
-        const bossSoul = Math.round(sb.rewardSoul + lvlScale * 1.2);
+        const prog = getSpecialBossEntry(sb.id);
+        const defeatedLvl = prog.level || 1;
+        const bScale = 1 + (defeatedLvl - 1) * 0.04;
+        const bossGold = Math.round(sb.rewardGold * bScale);
+        const bossSoul = Math.round(sb.rewardSoul * bScale);
         state.anver += sb.rewardAnver;
         state.gold += bossGold;
         state.soulStones += bossSoul;
-        logBattle(`🐉 ${sb.name} legyőzve! +${sb.rewardAnver} Anver, +${bossGold.toLocaleString("hu-HU")} Arany, +${bossSoul} Lélekkő!`);
+
+        let milestoneMsg = "";
+        prog.claimedMilestones = prog.claimedMilestones || [];
+        if (SPECIAL_BOSS_MILESTONES[defeatedLvl] && !prog.claimedMilestones.includes(defeatedLvl)) {
+            prog.claimedMilestones.push(defeatedLvl);
+            const ms = SPECIAL_BOSS_MILESTONES[defeatedLvl];
+            state.gold += ms.gold;
+            state.soulStones += ms.soul;
+            state.anver += ms.anver;
+            state.greenAnvil = (state.greenAnvil || 0) + (ms.green || 0);
+            milestoneMsg = ` | 🎁 Lv.${defeatedLvl} Mérföldkő: +${ms.gold.toLocaleString("hu-HU")} Gold, +${ms.soul} Lélekkő, +${ms.anver} Lila Anver${ms.green ? ", +" + ms.green + " Zöld Anver" : ""}!`;
+        }
+
+        if (defeatedLvl < MAX_SPECIAL_BOSS_LEVEL) {
+            prog.level = defeatedLvl + 1;
+        }
+        logBattle(`🐉 ${sb.name} (Lv.${defeatedLvl}) legyőzve! +${sb.rewardAnver} Anver, +${bossGold.toLocaleString("hu-HU")} Gold, +${bossSoul} Lélekkő${milestoneMsg}`);
         state.battleMode = "campaign";
+        state.wave = 1;
     } else if (mode === "tower") {
         state.towerFloor++;
         const tSoul = Math.round(25 + state.towerFloor * 1.4);
@@ -2092,14 +2247,26 @@ function assignHeroToSlot(uid) {
 }
 
 function renderSpecialBosses() {
-    document.getElementById("special-bosses-grid").innerHTML = SPECIAL_BOSSES.map(b => `
-        <div class="mode-card">
-            <div class="mode-badge">Ajánlott Power: ${b.recPower.toLocaleString("hu-HU")}</div>
-            <h4>${b.name}</h4>
-            <p style="font-size:12px; color:var(--text-dim)">Jutalom: +${b.rewardAnver} Anver, +${b.rewardGold.toLocaleString("hu-HU")} Arany, +${b.rewardSoul} Lélekkő</p>
-            <button class="primary-btn" onclick="startSpecialBoss('${b.id}')">Boss Megtámadása</button>
-        </div>
-    `).join("");
+    document.getElementById("special-bosses-grid").innerHTML = SPECIAL_BOSSES.map(b => {
+        const prog = getSpecialBossEntry(b.id);
+        const curLvl = Math.min(MAX_SPECIAL_BOSS_LEVEL, prog.level || 1);
+        const scaledRecPower = Math.round(b.recPower * (1 + (curLvl - 1) * 0.09 + Math.pow(curLvl, 1.15) * 0.025));
+        const claimed = prog.claimedMilestones || [];
+        const milestoneBadges = [50, 100, 150, 200].map(mLvl => {
+            const ms = SPECIAL_BOSS_MILESTONES[mLvl];
+            const done = claimed.includes(mLvl);
+            return `<span style="font-size:10px; padding:2px 6px; border-radius:6px; border:1px solid ${done ? "#38ef7d" : "rgba(255,209,102,0.4)"}; color:${done ? "#38ef7d" : "#ffd166"};">Lv.${mLvl}: ${ms.anver} Lila${ms.green ? "+" + ms.green + " Zöld" : ""}, ${ms.soul} Lélek, ${Math.round(ms.gold/1000)}k Gold</span>`;
+        }).join(" ");
+        return `
+            <div class="mode-card">
+                <div class="mode-badge">Min. Power: ${scaledRecPower.toLocaleString("hu-HU")} • Szint ${curLvl} / ${MAX_SPECIAL_BOSS_LEVEL}</div>
+                <h4>${b.name}</h4>
+                <p style="font-size:12px; color:var(--text-dim)">Jutalom: +${b.rewardAnver} Anver, +${b.rewardGold.toLocaleString("hu-HU")} Gold, +${b.rewardSoul} Lélekkő</p>
+                <div style="display:flex; flex-wrap:wrap; gap:4px; margin:8px 0;">${milestoneBadges}</div>
+                <button class="primary-btn" onclick="startSpecialBoss('${b.id}')">Boss Megtámadása (Lv.${curLvl})</button>
+            </div>
+        `;
+    }).join("");
 }
 
 // ==========================================================
@@ -4066,7 +4233,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=28");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=29");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}

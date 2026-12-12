@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Akasashi Fighters</title>
-    <link rel="stylesheet" href="style.css?v=28">
+    <link rel="stylesheet" href="style.css?v=29">
 </head>
 <body class="locked-auth">
     <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
@@ -111,6 +111,7 @@
         <button class="ribbon-btn" onclick="downloadAndroidApk()"><span>🤖</span> APK Letöltés</button>
         <button class="ribbon-btn logout-btn" onclick="logoutUser()"><span>🚪</span> Kijelentkezés</button>
         <button class="ribbon-btn logout-btn" onclick="openDeleteAccountModal()"><span>🗑️</span> Profil Törlése</button>
+        <button class="ribbon-btn save-btn" onclick="openLimitedOffersModal()"><span>⏳</span> 48h Offer ($30)</button>
         <button class="ribbon-btn save-btn hidden" id="admin-panel-btn" onclick="openAdminPanelModal()"><span>🛡️</span> Admin Panel</button>
     </div>
 
@@ -126,7 +127,6 @@
                 <div class="battle-actions">
                     <button class="control-pill" id="auto-ult-btn" onclick="toggleAutoUlt()">Auto Ultimate: BE</button>
                     <button class="control-pill speed" id="speed-btn" onclick="toggleSpeed()">1x Sebesség</button>
-                    <button class="control-pill boss-btn" id="boss-btn" onclick="challengeStageBoss()">🔥 Szint Boss</button>
                 </div>
             </div>
 
@@ -263,6 +263,17 @@
         <button class="dock-btn" onclick="switchTab('modes', this)"><span class="dock-icon">🐉</span><span>Bossok</span></button>
         <button class="dock-btn" onclick="switchTab('gacha', this)"><span class="dock-icon">💎</span><span>Idézés</span></button>
     </nav>
+
+
+    <!-- 48 ÓRÁS LIMITÁLT PAYPAL ($30) SKIN + VALUTA OFFER ABLAK -->
+    <div id="limited-offers-modal" class="modal hidden">
+        <div class="modal-box animated-pop" style="max-width: 540px;">
+            <h2>⏳ 48 Órás Limitált Offerek</h2>
+            <p id="limited-offers-timer" style="font-size:12px; color:#ffd166; font-weight:700; margin:6px 0 12px;">⏳ Hátralévő idő: 48:00:00</p>
+            <div id="limited-offers-list" style="display:grid; gap:12px;"></div>
+            <button class="ghost-btn" onclick="closeModal('limited-offers-modal')">Bezárás</button>
+        </div>
+    </div>
 
     <!-- NÉV SZERKESZTŐ MODAL -->
     <div id="rename-modal" class="modal hidden">
@@ -541,7 +552,7 @@
         </div>
     </div>
 
-    <script src="data.js?v=28"></script>
-    <script src="app.js?v=28"></script>
+    <script src="data.js?v=29"></script>
+    <script src="app.js?v=29"></script>
 </body>
 </html>
