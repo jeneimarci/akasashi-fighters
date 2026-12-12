@@ -1869,7 +1869,7 @@ html, body {
    V28 TELJES OLDAL-ÁTRENDEZÉS – BAL OLDALSÁVOS ELRENDEZÉS + ÁLLANDÓ HÁTTÉR
    ========================================================================== */
 html, body {
-    background: url('akasashi-bg.jpg?v=29') center center / cover no-repeat fixed !important;
+    background: url('akasashi-bg.jpg?v=30') center center / cover no-repeat fixed !important;
     color: #fff9f0 !important;
 }
 
@@ -2030,4 +2030,49 @@ body {
 .vip-tag {
     bottom: -4px !important;
     z-index: 20 !important;
+}
+
+
+/* ==========================================================================
+   V30 VIP FELÜL LELÓGÁS VÉGLEGES JAVÍTÁS + NÉGYZETES LIMITÁLT OFFER GOMB
+   ========================================================================== */
+body {
+    grid-template-rows: 60px 82px 1fr !important;
+}
+
+.top-hud {
+    overflow: visible !important;
+    padding-top: 16px !important;
+    padding-bottom: 14px !important;
+    min-height: 76px !important;
+}
+
+.avatar-box {
+    overflow: visible !important;
+    padding-top: 6px !important;
+    padding-bottom: 10px !important;
+}
+
+.vip-tag {
+    bottom: -5px !important;
+    z-index: 25 !important;
+}
+
+.ribbon-btn[onclick*="openLimitedOffersModal"] {
+    width: 74px !important;
+    height: 54px !important;
+    min-width: 74px !important;
+    padding: 6px !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    background: linear-gradient(135deg, rgba(255, 209, 102, 0.28), rgba(255, 107, 53, 0.35)) !important;
+    border: 1px solid #ffd166 !important;
 }

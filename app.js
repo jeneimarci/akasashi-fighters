@@ -114,6 +114,21 @@ function openLimitedOffersModal() {
     openModal("limited-offers-modal");
 }
 
+function returnToCampaignBattle() {
+    state.battleMode = "campaign";
+    state.activeSpecialBoss = null;
+    state.wave = 1;
+    spawnEnemies();
+    renderBattleArena();
+    logBattle("↩️ Visszatérés a sima kampány harcokhoz!");
+}
+
+function syncReturnCampaignButton() {
+    const btn = document.getElementById("return-campaign-btn");
+    if (!btn) return;
+    btn.classList.toggle("hidden", state.battleMode === "campaign");
+}
+
 function renderLimitedOffersModal() {
     const listEl = document.getElementById("limited-offers-list");
     if (!listEl) return;
@@ -132,18 +147,21 @@ function renderLimitedOffersModal() {
         const ownedSkin = state.unlockedSkins.includes(off.skinId);
         const r = off.rewards;
         return `
-            <div class="shop-card" style="text-align:left; padding:12px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <strong style="font-size:14px; color:#ffd166;">${off.title}</strong>
-                    <span style="font-size:13px; font-weight:900; color:#38ef7d;">$${off.priceUsd} USD</span>
+            <div class="shop-card" style="text-align:left; padding:20px; min-height:220px; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <strong style="font-size:17px; color:#ffd166;">${off.title}</strong>
+                        <span style="font-size:16px; font-weight:900; color:#38ef7d;">$${off.priceUsd} USD</span>
+                    </div>
+                    <div style="font-size:13px; color:#f3e8ff; margin-top:10px;">👗 Skin: <strong>${off.skinName}</strong></div>
+                    <div style="font-size:12px; color:#7dd3fc; margin-top:4px; font-weight:700;">⚡ ${off.statText}</div>
+                    <div style="font-size:12px; color:#d8b4fe; margin-top:8px; line-height:1.45;">🎁 +${r.greenAnvil} Zöld Anver, +${r.anver} Lila Anver, +${r.soulStones} Lélekkő, +${r.gold.toLocaleString("hu-HU")} Gold</div>
                 </div>
-                <div style="font-size:12px; color:#e2d1f9; margin-top:4px;">👗 Skin: <strong>${off.skinName}</strong> (${off.statText})</div>
-                <div style="font-size:11px; color:#c4b5fd; margin-top:4px;">🎁 Bónusz: +${r.greenAnvil} Zöld Anver, +${r.anver} Lila Anver, +${r.soulStones} Lélekkő, +${r.gold.toLocaleString("hu-HU")} Gold</div>
-                <div style="margin-top:8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <button class="primary-btn" style="padding:7px 14px; font-size:12px;" onclick="buyLimitedCharacterOffer('${off.id}')">
-                        ${ownedSkin ? "Csomag Újravásárlása ($30 PayPal)" : "Megvásárlás PayPalon ($30)"}
+                <div style="margin-top:6px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <button class="primary-btn" style="padding:10px 16px; font-size:13px;" onclick="buyLimitedCharacterOffer('${off.id}')">
+                        ${ownedSkin ? "Újravásárlás ($30 PayPal)" : "Megvásárlás PayPalon ($30)"}
                     </button>
-                    ${ownedSkin ? `<span style="font-size:11px; color:#38ef7d; font-weight:700;">✔ Skin feloldva</span>` : ""}
+                    ${ownedSkin ? `<span style="font-size:12px; color:#38ef7d; font-weight:700;">✔ Skin feloldva</span>` : ""}
                 </div>
             </div>
         `;
@@ -1370,6 +1388,7 @@ function spawnEnemies() {
         mode === "campaign" ? `Szint ${state.stage} / ${MAX_STAGE} | Hullám ${state.wave}/3 (${state.enemies.length} ellenfél)` :
         mode === "special_boss" && sbProg ? `Boss Szint ${sbProg.level} / ${MAX_SPECIAL_BOSS_LEVEL}` :
         `Különleges Harc`;
+    syncReturnCampaignButton();
 }
 
 function applyDamageToUnit(unit, rawDmg, color = "#ff5252", prefix = "-") {
@@ -4233,7 +4252,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=29");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=30");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
