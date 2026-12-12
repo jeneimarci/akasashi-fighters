@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Akasashi Fighters (v8)</title>
-    <link rel="stylesheet" href="style.css?v=27">
+    <title>Akasashi Fighters</title>
+    <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body class="locked-auth">
     <!-- HÁTTÉR RÉSZECSKE EFFEKTEK -->
@@ -106,7 +106,7 @@
         <button class="ribbon-btn" onclick="openModal('checkin-modal')"><span>📅</span> Napi Belépés</button>
         <button class="ribbon-btn" onclick="openModal('bonds-modal')"><span>💞</span> Kötelékek</button>
         <button class="ribbon-btn" onclick="openModal('leaderboard-modal')"><span>🏆</span> Élő Ranglista</button>
-        <button class="ribbon-btn" onclick="openModal('codex-modal')"><span>📖</span> Galéria (52)</button>
+        <button class="ribbon-btn" onclick="openModal('codex-modal')"><span>📖</span> Galéria</button>
         <button class="ribbon-btn save-btn" onclick="saveGame(true)"><span>💾</span> Mentés</button>
         <button class="ribbon-btn" onclick="downloadAndroidApk()"><span>🤖</span> APK Letöltés</button>
         <button class="ribbon-btn logout-btn" onclick="logoutUser()"><span>🚪</span> Kijelentkezés</button>
@@ -187,7 +187,7 @@
                 <div class="formation-slots" id="team-slots"></div>
             </div>
             <div class="team-wizard-card" id="team-wizard-panel"></div>
-            <h3>Birtokolt Hősök (Ritkaság szerint rendezve)</h3>
+            <h3>Birtokolt Hősök</h3>
             <div class="roster-grid" id="team-roster"></div>
         </section>
 
@@ -211,7 +211,7 @@
                 </div>
             </div>
 
-            <h3 style="margin: 20px 0 12px;">🔥 5 Különleges Világboss Kihívás (Balanszolt Jutalmak)</h3>
+            <h3 style="margin: 20px 0 12px;">🔥 Világboss Kihívások</h3>
             <div class="bosses-grid" id="special-bosses-grid"></div>
         </section>
 
@@ -221,8 +221,8 @@
                 <button class="gacha-tab active" onclick="switchGachaBanner('hero')">💜 Normál Hős (Anver)</button>
                 <button class="gacha-tab" onclick="switchGachaBanner('equip')">⚔️ Normál Felszerelés (Anver)</button>
                 <button class="gacha-tab limited-tab" onclick="switchGachaBanner('limited_hero')">💚 Limitált SSR Hős (Zöld Anvil)</button>
-                <button class="gacha-tab sigma-tab" onclick="switchGachaBanner('sigma_bundle')">⚡ Sigma Alter + Szett (150 Pity)</button>
-                <button class="gacha-tab maugli-tab" onclick="switchGachaBanner('maugli_banner')">🏮 Nguyen Dzsángó Maugli (150 Pity)</button>
+                <button class="gacha-tab sigma-tab" onclick="switchGachaBanner('sigma_bundle')">⚡ Sigma Alter</button>
+                <button class="gacha-tab maugli-tab" onclick="switchGachaBanner('maugli_banner')">🏮 Nguyen Dzsángó Maugli</button>
             </div>
 
             <div class="summon-stage" id="summon-stage">
@@ -280,7 +280,7 @@
     <!-- VIP 0 - 100 MODAL (BALANSZOLT PONTokkal) -->
     <div id="vip-modal" class="modal hidden">
         <div class="modal-box wide animated-pop">
-            <h2>👑 VIP Rendszer (VIP 0 – VIP 100)</h2>
+            <h2>👑 VIP Rendszer</h2>
             <div id="vip-status-banner" class="vip-status-box"></div>
             <p style="font-size:12px; color:var(--text-dim); margin:8px 0 12px;">
                 A VIP pontszerzés balanszolt: <strong>VIP 10-ig</strong> F2P módon is haladhatsz (de lassabban és kiegyensúlyozottan), <strong>VIP 11–100 között</strong> pedig csak pullokból / vásárlásból jön pont, és a <strong>VIP 11–20 paid jutalmak 10-es ciklusban ismétlődnek</strong> (max. 10 db-os jutalomlimit).
@@ -308,7 +308,7 @@
             <h3 style="margin-top:16px; color:#d88aff;">💜 Lila Anver Kristály Csomagok</h3>
             <div class="shop-grid" id="anver-shop-grid"></div>
 
-            <h3 style="margin-top:20px; color:#38ef7d;">💚 Limitált Zöld Anvil Csomagok (Csak USD – Goldból nem vehető)</h3>
+            <h3 style="margin-top:20px; color:#38ef7d;">💚 Limitált Zöld Anvil Csomagok</h3>
             <div class="shop-grid" id="green-anvil-shop-grid"></div>
 
             <button class="ghost-btn" onclick="closeModal('shop-modal')">Bezárás</button>
@@ -328,7 +328,7 @@
     <!-- OFFLINE IS MŰKÖDŐ AFK LÁDA -->
     <div id="afk-modal" class="modal hidden">
         <div class="modal-box animated-pop">
-            <h2>⏳ AFK Időutazás Láda (Offline is termel!)</h2>
+            <h2>⏳ AFK Láda</h2>
             <div id="afk-rewards-display"></div>
             <button class="primary-btn" onclick="claimAfkRewards()">Jutalmak Begyűjtése</button>
             <button class="ghost-btn" onclick="closeModal('afk-modal')">Bezárás</button>
@@ -338,7 +338,7 @@
     <!-- KÜLDETÉSEK -->
     <div id="quest-modal" class="modal hidden">
         <div class="modal-box animated-pop">
-            <h2>📜 Küldetések (5 Napi + 5 Heti)</h2>
+            <h2>📜 Küldetések</h2>
             <div style="display:flex; gap:8px; justify-content:center; margin:10px 0;">
                 <button class="auth-tab active" id="quest-tab-daily" onclick="switchQuestSubtab('daily')">Napi Küldetések (5)</button>
                 <button class="auth-tab" id="quest-tab-weekly" onclick="switchQuestSubtab('weekly')">Heti Küldetések (5)</button>
@@ -377,7 +377,7 @@
     <!-- GALÉRIA -->
     <div id="codex-modal" class="modal hidden">
         <div class="modal-box wide animated-pop">
-            <h2>📖 Hős Galéria (50 Alap + Seraphina + Sigma Alter)</h2>
+            <h2>📖 Hős Galéria</h2>
             <div class="pull-grid" id="codex-grid"></div>
             <button class="ghost-btn" onclick="closeModal('codex-modal')">Bezárás</button>
         </div>
@@ -395,7 +395,7 @@
     <!-- AKASASHI PASS (LVL 1 - 50, FREE + PREMIUM, ZÖLD ANVER SZINTVÁSÁRLÁS) -->
     <div id="pass-modal" class="modal hidden">
         <div class="modal-box wide animated-pop">
-            <h2>🎫 Akasashi Pass (Lv. 1 – Lv. 50)</h2>
+            <h2>🎫 Akasashi Pass</h2>
             <p style="font-size:12px; color:var(--text-dim); margin:6px 0 10px;">
                 Ingyenes (<strong>Free</strong>) és <strong>Premium</strong> sáv (2x Lila Anver, Zöld Anver, Gold, Idézőkő). Lv. 10, 20, 30, 40 és 50-nél SSR / Limitált karakterekre szóló skinek nyílnak meg! Szinteket <strong>Zöld Anverrel</strong> is vehetsz!
             </p>
@@ -411,7 +411,7 @@
     <!-- KÓDBEVÁLTÓ MODAL (REGISZTRÁCIÓS RANDOM SS KÓD + EGYÉB KÓDOK) -->
     <div id="redeem-modal" class="modal hidden">
         <div class="modal-box animated-pop" style="max-width:460px;">
-            <h2>🎁 Kódbeváltó Központ</h2>
+            <h2>🎁 Kódbeváltó</h2>
             <p style="font-size:12px; color:var(--text-dim); margin:6px 0 12px;">
                 Írd be a regisztrációkor kapott egyedi kódodat (vagy bármelyik érvényes ajándékkódot) egy <strong>véletlenszerű SS karakterért</strong>!
             </p>
@@ -541,7 +541,7 @@
         </div>
     </div>
 
-    <script src="data.js?v=27"></script>
-    <script src="app.js?v=27"></script>
+    <script src="data.js?v=28"></script>
+    <script src="app.js?v=28"></script>
 </body>
 </html>

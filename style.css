@@ -1863,3 +1863,145 @@ html, body {
     0%, 100% { transform: translateY(0px); }
     50% { transform: translateY(-4px); }
 }
+
+
+/* ==========================================================================
+   V28 TELJES OLDAL-ÁTRENDEZÉS – BAL OLDALSÁVOS ELRENDEZÉS + ÁLLANDÓ HÁTTÉR
+   ========================================================================== */
+html, body {
+    background: url('akasashi-bg.jpg?v=28') center center / cover no-repeat fixed !important;
+    color: #fff9f0 !important;
+}
+
+body {
+    display: grid !important;
+    grid-template-columns: 205px 1fr !important;
+    grid-template-rows: 50px 70px 1fr !important;
+    grid-template-areas:
+        "brand hud"
+        "nav   ribbon"
+        "nav   main" !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+}
+
+.game-marquee-banner {
+    grid-area: brand !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: rgba(15, 9, 32, 0.86) !important;
+    backdrop-filter: blur(12px) !important;
+    border-right: 1px solid rgba(255, 209, 102, 0.38) !important;
+    border-bottom: 1px solid rgba(255, 209, 102, 0.38) !important;
+    padding: 4px 8px !important;
+}
+
+.animated-game-title {
+    font-size: 15px !important;
+    letter-spacing: 2px !important;
+}
+
+.top-hud {
+    grid-area: hud !important;
+    background: rgba(18, 11, 38, 0.78) !important;
+    backdrop-filter: blur(12px) !important;
+    border-bottom: 1px solid rgba(255, 209, 102, 0.38) !important;
+}
+
+.quick-ribbon {
+    grid-area: ribbon !important;
+    background: rgba(14, 9, 30, 0.62) !important;
+    backdrop-filter: blur(8px) !important;
+    border-bottom: 1px solid rgba(125, 211, 252, 0.28) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 6px 14px !important;
+    overflow-x: auto !important;
+}
+
+.bottom-dock {
+    grid-area: nav !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    padding: 16px 12px !important;
+    background: rgba(14, 9, 30, 0.84) !important;
+    backdrop-filter: blur(14px) !important;
+    border-right: 1px solid rgba(255, 209, 102, 0.38) !important;
+    border-top: none !important;
+}
+
+.dock-btn {
+    width: 100% !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    padding: 12px 14px !important;
+    border-radius: 14px 4px 14px 4px !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.dock-btn:hover {
+    transform: translateX(4px) !important;
+    background: rgba(255, 209, 102, 0.14) !important;
+}
+
+.dock-btn.active {
+    background: linear-gradient(90deg, rgba(255, 107, 53, 0.45), rgba(125, 211, 252, 0.24)) !important;
+    border-left: 4px solid #ffd166 !important;
+    transform: translateX(4px) !important;
+    box-shadow: 0 6px 18px rgba(255, 209, 102, 0.3) !important;
+}
+
+.main-stage {
+    grid-area: main !important;
+    background: transparent !important;
+    padding: 16px 20px !important;
+    overflow-y: auto !important;
+}
+
+.arena-viewport,
+.summon-stage,
+.mode-card,
+.shop-card,
+.equip-box,
+.hero-inspector,
+.roster-sidebar,
+.modal-box {
+    background: rgba(19, 12, 40, 0.74) !important;
+    backdrop-filter: blur(10px) !important;
+    border: 1px solid rgba(255, 209, 102, 0.38) !important;
+    border-radius: 18px 6px 18px 6px !important;
+}
+
+@media (max-width: 768px) {
+    body {
+        grid-template-columns: 1fr !important;
+        grid-template-rows: 44px auto auto 1fr 64px !important;
+        grid-template-areas:
+            "brand"
+            "hud"
+            "ribbon"
+            "main"
+            "nav" !important;
+    }
+    .bottom-dock {
+        flex-direction: row !important;
+        justify-content: space-around !important;
+        border-right: none !important;
+        border-top: 1px solid rgba(255, 209, 102, 0.38) !important;
+        padding: 6px !important;
+    }
+    .dock-btn {
+        flex-direction: column !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        padding: 6px !important;
+        font-size: 11px !important;
+    }
+}

@@ -2130,10 +2130,8 @@ function updateGachaUI() {
     const curPity = state.pity[b] || 0;
     const pityLabelEl = document.getElementById("pity-label");
     if (pityLabelEl) {
-        if (isMaugliBanner) {
-            pityLabelEl.textContent = "Garantált X Pity (Nguyen + 5X Szett)";
-        } else if (isSigma) {
-            pityLabelEl.textContent = "Garantált X Pity (Sigma Alter + 5X Szett)";
+        if (isMaugliBanner || isSigma) {
+            pityLabelEl.textContent = "Garantált X Pity";
         } else {
             pityLabelEl.textContent = "Garantált SSR Pity";
         }
@@ -2149,30 +2147,30 @@ function updateGachaUI() {
     document.getElementById("pull-10-cost").innerHTML = `${iconHTML} 10 ${currName}`;
 
     if (b === "hero") {
-        document.getElementById("banner-tag").textContent = "NORMÁL BANNER (LILA ANVER)";
+        document.getElementById("banner-tag").textContent = "NORMÁL BANNER";
         document.getElementById("banner-title").textContent = "Akasashi Hős Idézés";
-        document.getElementById("banner-desc").textContent = "Idézz az 50 alap karakterből! 80. húzásnál garantált SSR!";
-        document.getElementById("odds-caption").textContent = "Esélyek: SSR 0.35% | SS 1.65% | S 8% | AR 25% | A 65% (80. húzás: Fix SSR)";
+        document.getElementById("banner-desc").textContent = "Idézz legendás hősöket! 80. húzásnál garantált SSR.";
+        document.getElementById("odds-caption").textContent = "SSR 0.35% • SS 1.65% • S 8% • AR 25% • A 65%";
     } else if (b === "equip") {
-        document.getElementById("banner-tag").textContent = "NORMÁL FEGYVERTÁR (LILA ANVER)";
-        document.getElementById("banner-title").textContent = "Isteni Fegyvertár Idézés";
-        document.getElementById("banner-desc").textContent = "Szerezz fegyvereket, sisakokat, mellvérteket, nadrágokat és cipőket!";
-        document.getElementById("odds-caption").textContent = "Esélyek: SSR 0.35% | SS 1.65% | S 8% | AR 25% | A 65% (80. húzás: Fix SSR)";
+        document.getElementById("banner-tag").textContent = "FEGYVERTÁR BANNER";
+        document.getElementById("banner-title").textContent = "Isteni Fegyvertár";
+        document.getElementById("banner-desc").textContent = "Szerezz fegyvereket és páncélokat! 80. húzásnál garantált SSR.";
+        document.getElementById("odds-caption").textContent = "SSR 0.35% • SS 1.65% • S 8% • AR 25% • A 65%";
     } else if (b === "limited_hero") {
-        document.getElementById("banner-tag").textContent = "1 HETES LIMITÁLT SSR BANNER";
-        document.getElementById("banner-title").textContent = "👑 Crimson Valkyrie Seraphina (Limitált SSR)";
-        document.getElementById("banner-desc").textContent = "Kizárólag Zöld Anverlal idézhető! 100. húzásnál garantált SSR!";
-        document.getElementById("odds-caption").textContent = "Limitált Banner: 100. húzásnál FIX SSR (Kiemelt: Crimson Valkyrie Seraphina)!";
+        document.getElementById("banner-tag").textContent = "LIMITÁLT SSR BANNER";
+        document.getElementById("banner-title").textContent = "👑 Crimson Valkyrie Seraphina";
+        document.getElementById("banner-desc").textContent = "100. húzásnál garantált SSR hős.";
+        document.getElementById("odds-caption").textContent = "100. húzásnál garantált SSR";
     } else if (b === "sigma_bundle") {
-        document.getElementById("banner-tag").textContent = "150 PITY LIMITÁLT CSOMAG (KARAKTER + TELJES SZETT)";
-        document.getElementById("banner-title").textContent = "⚡ Sigma Alter + Teljes Szigma Felszerelésszett";
-        document.getElementById("banner-desc").textContent = "Kizárólag 150. húzásnál jön ki FIXEN! Ekkor EGYBEN kapod meg Sigma Alter karaktert és mind az 5 Szigma SSR felszerelést!";
-        document.getElementById("odds-caption").textContent = "Sigma Alter Banner: Csak 150. húzásnál FIX (Karakter + Kard + Sisak + Mellvért + Nadrág + Cipő egyben)!";
+        document.getElementById("banner-tag").textContent = "LIMITÁLT X BANNER";
+        document.getElementById("banner-title").textContent = "⚡ Sigma Alter";
+        document.getElementById("banner-desc").textContent = "150. húzásnál garantált [X] karakter és teljes felszerelésszett.";
+        document.getElementById("odds-caption").textContent = "150. húzásnál garantált [X] jutalom";
     } else if (b === "maugli_banner") {
-        document.getElementById("banner-tag").textContent = "KÜLÖN X BANNER • 150 PITY = FIX X (NGUYEN + SAJÁT 5X SZETT)";
-        document.getElementById("banner-title").textContent = "🏮 Nguyen Dzsángó Maugli + Saját Teljes X Felszerelésszett";
-        document.getElementById("banner-desc").textContent = "150. húzásnál FIX [X] Nguyen Dzsángó Maugli + az 5 részes saját X felszerelésszettje (nem Sigma Alter!). Ha előbb kihúzod, a pity nullázódik.";
-        document.getElementById("odds-caption").textContent = "150. húzásnál FIX [X] Nguyen Dzsángó Maugli + teljes saját 5 részes X szett (korai X húzásnál is resetel)";
+        document.getElementById("banner-tag").textContent = "LIMITÁLT X BANNER";
+        document.getElementById("banner-title").textContent = "🏮 Nguyen Dzsángó Maugli";
+        document.getElementById("banner-desc").textContent = "150. húzásnál garantált [X] karakter és saját felszerelésszett.";
+        document.getElementById("odds-caption").textContent = "150. húzásnál garantált [X] jutalom";
     }
 }
 
@@ -4068,7 +4066,7 @@ function playMaugliPullSound() {
             maugliSongAudio.pause();
             maugliSongAudio.currentTime = 0;
         }
-        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=27");
+        maugliSongAudio = new Audio("chinese-meme-song.mp3?v=28");
         maugliSongAudio.volume = 0.85;
         maugliSongAudio.play().catch(() => {});
     } catch (e) {}
